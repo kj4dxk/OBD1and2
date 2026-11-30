@@ -90,9 +90,10 @@ def selected_port(settings,ports):
 
 
 class OBD2Session:
-    def __init__(self,settings,stop,events,serial_factory=None,ports_factory=available_ports,log_directory=None):
+    def __init__(self,settings,stop,events,serial_factory=None,ports_factory=available_ports,log_directory=None,usb_factory=None):
         self.settings=dict(settings);self.stop=stop;self.events=events;self.serial_factory=serial_factory
         self.ports_factory=ports_factory;self.log=CaptureLog(log_directory);self.supported={}
+        self.usb_factory=usb_factory
 
     def emit(self,kind,**values):
         record=dict(type=kind,time=now(),**values)
@@ -146,34 +147,43 @@ class OBD2Session:
                 self.emit('dtc',ecu=message.ecu,category=label,codes=codes,raw=raw)
 
     def run(self):
-        import serial
-        factory=self.serial_factory or serial.Serial
         delay=1
         try:
             while not self.stop.is_set():
                 port=None
                 failure='Connection ended'
                 try:
-                    available=self.ports_factory()
-                    if not available:raise AdapterError('NO COM PORTS: connect the OBDLink USB adapter')
-                    chosen=selected_port(self.settings,available)
                     baud=self.settings.get('baudrate',115200)
-                    port=factory(port=None,baudrate=baud,timeout=.1,write_timeout=1,
-                                 xonxoff=False,rtscts=False,dsrdtr=False)
-                    port.dtr=False;port.rts=False;port.port=chosen.device;port.open()
-                    port.reset_input_buffer()
+                    backend=self.settings.get('backend','com')
+                    if backend not in ('com','d2xx'):raise AdapterError('Unknown adapter backend; choose USB / D2XX or COM in Config')
+                    direct=backend=='d2xx'
+                    if direct:
+                        from .usb import USBSerial
+                        port=(self.usb_factory or USBSerial)(self.settings.get('usb_serial',''),baudrate=baud)
+                        label='USB / D2XX · '+self.settings.get('usb_serial','')
+                        port.open()
+                    else:
+                        import serial
+                        available=self.ports_factory()
+                        if not available:raise AdapterError('NO COM PORTS: connect the OBDLink USB adapter')
+                        chosen=selected_port(self.settings,available);label=chosen.device
+                        factory=self.serial_factory or serial.Serial
+                        port=factory(port=None,baudrate=baud,timeout=.1,write_timeout=1,
+                                     xonxoff=False,rtscts=False,dsrdtr=False)
+                        port.dtr=False;port.rts=False;port.port=chosen.device;port.open()
+                        port.reset_input_buffer()
                     adapter=OBDLink(PromptTransport(port,self.stop),
                         lambda command,reply:self.log.write(dict(type='exchange',time=now(),command=command,raw=reply)))
                     info=adapter.initialize()
                     voltage=adapter.transport.command('ATRV').strip()
-                    self.emit('adapter',identity=info,port=chosen.device,baudrate=baud,voltage=voltage)
+                    self.emit('adapter',identity=info,port=label,baudrate=baud,voltage=voltage)
                     try:supply=float(voltage.upper().removesuffix('V'))
                     except ValueError:supply=None
                     if supply is not None and supply<1:
                         raise AdapterError('NO VEHICLE POWER: OBDLink reports '+voltage+'; USB responds but vehicle connector power is absent')
                     pids=self.discover(adapter)
                     protocol=adapter.transport.command('ATDPN').strip()
-                    self.emit('status',message=f'Connected · {chosen.device} · {baud} baud · protocol {protocol} · {len(pids)} supported PIDs')
+                    self.emit('status',message=f'Connected · {label} · {baud} baud · protocol {protocol} · {len(pids)} supported PIDs')
                     # Mode 09 VIN support is optional and not available on all cars.
                     raw,vin_messages=adapter.request(9,2)
                     for message in vin_messages:
@@ -194,7 +204,8 @@ class OBD2Session:
                         if getattr(self,'last_pid',None)!=previous:last_data=time.monotonic()
                         elif time.monotonic()-last_data>15:raise AdapterError('NO LIVE ECU DATA for 15s; reconnecting selected adapter')
                         if time.monotonic()-checked>=2:
-                            if selected_port(self.settings,self.ports_factory()).device!=chosen.device:raise AdapterError('Selected COM assignment changed')
+                            if direct:port.verify_connected()
+                            elif selected_port(self.settings,self.ports_factory()).device!=chosen.device:raise AdapterError('Selected COM assignment changed')
                             checked=time.monotonic()
                         if time.monotonic()-last_faults>=30:
                             self.faults(adapter);last_faults=time.monotonic()

@@ -1,5 +1,23 @@
 # OBD-II implementation
 
+## Direct USB
+
+The verified OBDLink contains an FT232R. `usb.py` opens its explicitly selected
+USB serial identity using FT_OpenEx and exchanges bytes with FT_Read/FT_Write
+through FTDI D2XX. No Windows COM port/handle is required. The same prompt parser,
+AT/ST commands, normal 115200-baud UART and read-only OBD-II polling are shared
+between direct USB and the explicit COM alternative. This is not ALDL pulse
+sampling or a raw USB CAN implementation. The STN1100 still handles vehicle buses.
+
+Config lists USB/D2XX and COM as separate routes in one adapter table. Direct USB
+does not silently fall back to COM. Driver packages and EEPROM/VCP settings are
+not altered. Device identity is verified after open and during polling; failed
+setup and shutdown release the handle. Tests prove a complete synthetic USB
+session works with both COM enumeration and COM construction forbidden.
+
+References: [FTDI direct-driver overview](https://ftdichip.com/Drivers/) and
+[D2XX programming guide](https://ftdichip.com/wp-content/uploads/2025/06/D2XX_Programmers_Guide.pdf).
+
 ## Primary references
 
 - [OBD Solutions programming manual](https://www.scantool.net/scantool/downloads/678/obdlink_frpm_e.pdf): prompt-delimited UART, AT/ST commands and identity queries.

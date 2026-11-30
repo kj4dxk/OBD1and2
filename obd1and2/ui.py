@@ -43,7 +43,11 @@ class OBD2Display:
         self.mqtt=Publisher(application_directory()/'OBD1and2-mqtt.json',self.settings.get('vehicle','OBD-II'),
                             lambda:self.events.put(dict(type='close')))
         self.latest={};self.history={};self.received={};self.faults={};self.status='Choose the OBDLink in Config, then Save and connect'
-        self.last_live=None;self.ecu=None;self.ports={};self.started=time.monotonic();self.timer=None;self.port_timer=None
+        self.last_live=None;self.ecu=None;self.ports={};self.routes={};self.started=time.monotonic();self.timer=None;self.port_timer=None
+        self.adapter_stop=threading.Event();self.adapter_updates=queue.Queue(maxsize=1)
+        if not offline:
+            from g2500_aldl.connection_ui import inventory
+            threading.Thread(target=inventory,args=(self.adapter_stop,self.adapter_updates),daemon=True,name='OBDLink adapter inventory').start()
         self.saved_path,self.latest=newest_recording()
         for key,record in self.latest.items():self.history[key]=deque([record],maxlen=8)
         root.title(f'OBD1and2 · {self.settings.get("vehicle","OBD-II")} · {__version__}')
@@ -84,25 +88,26 @@ class OBD2Display:
             'No fault clearing, programming, active tests or firmware flashing commands are sent.'),
             wraplength=650,justify='left',font=('Segoe UI',12)).pack(fill='both',expand=True)
         self.pages['Specification']=spec
-        self.show('Dashboard' if self.settings.get('com_port') else 'Config')
+        configured=self.settings.get('usb_serial') if self.settings.get('backend')=='d2xx' else self.settings.get('com_port')
+        self.show('Dashboard' if configured else 'Config')
         from g2500_aldl.windows_chrome import apply
         root.update_idletasks();apply(root)
         from g2500_aldl.windows_icon import install
         self.window_icon=install(root,Path(__file__).resolve().parents[1]/'assets/OBD1and2.ico')
         root.protocol('WM_DELETE_WINDOW',self.close)
         self.refresh_ports();self.poll()
-        if self.settings.get('com_port') and not offline:self.start()
+        if configured and not offline:self.start()
 
     def build_config(self):
         frame=ttk.Frame(self.host,padding=15);self.pages['Config']=frame
         ttk.Label(frame,text='2015 Toyota RAV4 · Generic OBD-II / OBDLink',font=('Segoe UI',15,'bold')).pack(anchor='w',pady=8)
-        ttk.Label(frame,text='Select the OBDLink COM port. Ports refresh without opening them. USB UART baud is separate from the vehicle bus speed.',
+        ttk.Label(frame,text='Direct USB / D2XX is preferred for FT232R OBDLink: no COM port is required. Windows COM is an alternative row. The list refreshes without opening adapters. UART baud is separate from vehicle bus speed.',
                   wraplength=650).pack(fill='x',pady=8)
         self.vehicle=tk.StringVar(value=self.settings.get('vehicle','2015 Toyota RAV4'))
         ttk.Entry(frame,textvariable=self.vehicle,font=('Segoe UI',16)).pack(fill='x',pady=8,ipady=12)
         self.port_table=ttk.Treeview(frame,columns=('port','description'),show='headings',height=5,selectmode='browse')
-        for key,label in (('port','COM Port'),('description','Adapter Identity')):self.port_table.heading(key,text=label)
-        self.port_table.column('port',width=100,stretch=False);self.port_table.column('description',width=400)
+        for key,label in (('port','Adapter / Connection'),('description','Adapter Identity')):self.port_table.heading(key,text=label)
+        self.port_table.column('port',width=180,stretch=False);self.port_table.column('description',width=400)
         self.port_table.pack(fill='both',expand=True);touch_list(self.port_table,pixels(self.root,48))
         baud_area=ttk.Frame(frame);baud_area.pack(fill='x',pady=10)
         self.baud=tk.IntVar(value=self.settings.get('baudrate',115200))
@@ -149,29 +154,44 @@ class OBD2Display:
 
     def refresh_ports(self):
         if self.closing:return
-        try:self.ports={p.device:p for p in available_ports()}
-        except OSError:self.ports={}
+        try:
+            ports,error,devices,device_error=self.adapter_updates.get_nowait()
+            self.ports={p.device:p for p in ports}
+            self.routes={p.device:dict(backend='com',**p.settings()) for p in ports}
+            descriptions={p.device:(p.device+' · COM',p.description+' · '+(p.serial or p.hwid)) for p in ports}
+            for device in devices:
+                if device.device_type==5 and device.serial_number and ('obdlink' in device.description.lower() or device.serial_number==self.settings.get('usb_serial')):
+                    key='usb:'+device.serial_number
+                    self.routes[key]=dict(backend='d2xx',usb_serial=device.serial_number)
+                    descriptions[key]=('USB / D2XX',device.description+' · '+device.serial_number+(' · in use' if device.opened else ' · available'))
+            if self.settings.get('backend')=='d2xx' and self.settings.get('usb_serial'):
+                key='usb:'+self.settings['usb_serial']
+                if key not in self.routes:
+                    self.routes[key]=dict(backend='d2xx',usb_serial=self.settings['usb_serial'])
+                    descriptions[key]=('USB / D2XX','Selected OBDLink · '+self.settings['usb_serial']+' · in use / missing; identity checked on open')
+            self.route_descriptions=descriptions
+        except queue.Empty:pass
         selected=self.port_table.selection()
-        wanted=selected[0] if selected else self.settings.get('com_port','')
-        if not selected and self.settings.get('com_serial'):
+        wanted=selected[0] if selected else 'usb:'+self.settings.get('usb_serial','') if self.settings.get('backend')=='d2xx' else self.settings.get('com_port','')
+        if not selected and self.settings.get('backend','com')=='com' and self.settings.get('com_serial'):
             try:
                 from .session import selected_port
                 wanted=selected_port(self.settings,tuple(self.ports.values())).device
             except OSError:pass
         for key in self.port_table.get_children():
-            if key not in self.ports:self.port_table.delete(key)
-        for key,port in self.ports.items():
-            values=(key,port.description+' · '+(port.serial or port.hwid))
+            if key not in self.routes:self.port_table.delete(key)
+        for key in self.routes:
+            values=self.route_descriptions[key]
             if self.port_table.exists(key):self.port_table.item(key,values=values)
             else:self.port_table.insert('','end',iid=key,values=values)
-        if wanted in self.ports:self.port_table.selection_set(wanted)
+        if wanted in self.routes:self.port_table.selection_set(wanted)
         self.port_timer=self.root.after(1000,self.refresh_ports)
 
     def save_connect(self):
-        if not self.port_table.selection():messagebox.showerror('Choose adapter','Tap the OBDLink COM port.',parent=self.root);return
-        chosen=self.ports.get(self.port_table.selection()[0])
+        if not self.port_table.selection():messagebox.showerror('Choose adapter','Tap the OBDLink USB / D2XX or COM row.',parent=self.root);return
+        chosen=self.routes.get(self.port_table.selection()[0])
         if chosen is None:return
-        settings=dict(mode='obd2',vehicle=self.vehicle.get().strip() or 'OBD-II vehicle',baudrate=self.baud.get(),**chosen.settings())
+        settings=dict(mode='obd2',vehicle=self.vehicle.get().strip() or 'OBD-II vehicle',baudrate=self.baud.get(),**chosen)
         try:save_config(settings)
         except (OSError,ValueError) as exc:messagebox.showerror('Save configuration',str(exc),parent=self.root);return
         if settings['vehicle']!=self.settings.get('vehicle') and self.on_mode:
@@ -290,7 +310,7 @@ class OBD2Display:
 
     def close(self,mode=None):
         if self.closing:return
-        self.closing=True;self.stop.set();self.maps.request_close();self.mqtt.close()
+        self.closing=True;self.stop.set();self.adapter_stop.set();self.maps.request_close();self.mqtt.close()
         for timer in (self.timer,self.port_timer):
             if timer is not None:self.root.after_cancel(timer)
         def finish():

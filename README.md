@@ -7,7 +7,7 @@ Independent source copy of [ALDLai](https://github.com/kj4dxk/ALDLai), preservin
 
 1. Run **OBD1and2.exe**. No Python or application installer needed; the adapter's Windows USB driver is still required.
 2. Connect the complete OBDLink to the vehicle and turn the ignition on. USB communication alone does not establish vehicle power or ECU communication.
-3. In **Config**, tap its COM port, keep **115200** for the verified adapter, and tap **Save and connect**. The port list refreshes without opening ports.
+3. In **Config**, tap its **USB / D2XX** row, keep **115200** for the verified adapter, and tap **Save and connect**. This opens the FT232R directly by USB serial identity through FTDI's D2XX driver; no COM port is required. A Windows COM row remains an explicit alternative. Adapter enumeration does not open devices.
 4. **Dashboard** shows discovered parameters and marching history. **Focused** omits status/log headings. Each responding ECU has its own selector and each PID its own age; saved/stale values are gray.
 5. **Gauges**, **Maps**, and **Log** reuse ALDLai components. Log opens the current file, its folder, or a copyable path. Closing the window stops polling, flushes the log and releases the adapter.
 
@@ -25,7 +25,7 @@ It reported **0.0V** at identification, so a live RAV4 ECU connection has not ye
 - Supported-PID discovery, independent per-ECU state, 11/29-bit CAN ISO-TP assembly and ISO/J1850 header parsing. Incomplete frames are rejected; missing data never becomes zero.
 - Common Mode 01 conversions: RPM, speed, temperatures, fuel corrections, throttle/pedal, MAP, MAF, timing advance, pressures, fuel rate, voltage and narrow/wideband oxygen. Unknown supported PIDs are preserved as hex.
 - MIL/readiness structured status, stored/pending/permanent DTC numbers and VIN when supported. Manufacturer-specific fault meanings are not invented.
-- Identity-based selected-COM reconnect, default raw-reply/decoded JSONL logging, disk-error retry, newest useful log replay and graceful shutdown.
+- Identity-based direct USB/D2XX or selected-COM reconnect, default raw-reply/decoded JSONL logging, disk-error retry, newest useful log replay and graceful shutdown. Direct USB never opens a COM handle or silently falls back to COM.
 - Saved LTFT/STFT/O2/TPS observed maps reuse finite exponential averages and weather-map colors. Same-ECU values must be fresh. Generic OBD-II supplies no IAC-step/target-idle PID, so IAC mapping is not offered.
 - Optional Home Assistant MQTT discovery uses its own topics and explicit local credential file. No credentials are bundled or automatically imported.
 
@@ -35,7 +35,7 @@ Only diagnostic read services **01, 03, 07, 09 and 0A** are implemented. No ECU 
 
 Files are relative to the EXE or repository when running source:
 
-- `OBD1and2.toml`: COM identity, baud, vehicle and mode.
+- `OBD1and2.toml`: USB/D2XX or COM identity, baud, vehicle and mode.
 - `OBD2_*_LOG.jsonl`: raw exchanges and decoded OBD-II data, separate from WinALDL logs.
 - `OBD2-maps/`: observed OBD-II maps.
 - `OBD1and2-ALDL/`: independent ALDL configuration, profiles, logs and maps.
