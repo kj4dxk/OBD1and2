@@ -1,11 +1,22 @@
 # OBD1and2
 
+## [Download OBD1and2.exe — latest Windows x64 release](https://github.com/kj4dxk/OBD1and2/releases/latest/download/OBD1and2.exe)
+
+**Download and double-click. No Python or application installation needed.**
+[Release notes, portable ZIP, source and checksums](https://github.com/kj4dxk/OBD1and2/releases/latest).
+
+Current version: **2026.11.30.1150**.
+
 Windows diagnostics for **OBD-I GM ALDL** and **generic OBD-II through OBDLink**.
 Independent source copy of [ALDLai](https://github.com/kj4dxk/ALDLai), preserving its original and third-party licensing. ALDLai remains a separate project.
 
+![OBD1and2 dashboard with demonstration data](assets/OBD1and2-dashboard.png)
+
+*Example data for illustration; live vehicle communication depends on the selected adapter and vehicle.*
+
 ## Getting started
 
-1. Run **OBD1and2.exe**. No Python or application installer needed; the adapter's Windows USB driver is still required.
+1. [Download **OBD1and2.exe**](https://github.com/kj4dxk/OBD1and2/releases/latest/download/OBD1and2.exe), save it in a writable folder, and run it. No Python or application installer needed; the adapter's Windows USB driver is still required.
 2. Connect the complete OBDLink to the vehicle and turn the ignition on. USB communication alone does not establish vehicle power or ECU communication.
 3. In **Config**, tap its **USB / D2XX** row, keep **115200** for the verified adapter, and tap **Save and connect**. This opens the FT232R directly by USB serial identity through FTDI's D2XX driver; no COM port is required. A Windows COM row remains an explicit alternative. Adapter enumeration does not open devices.
 4. **Dashboard** shows discovered parameters and marching history. **Focused** omits status/log headings. Each responding ECU has its own selector and each PID its own age; saved/stale values are gray.

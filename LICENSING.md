@@ -2,13 +2,14 @@
 
 ## Original code and documentation
 
-Original code and documentation in **kj4dxk/ALDLai** for which **kj4dxk**
+Original code and documentation in **kj4dxk/OBD1and2** (including original ALDLai-derived portions) for which **kj4dxk**
 holds the relevant copyright are licensed repository-wide under the
 **Creative Commons Attribution-ShareAlike 3.0 Unported license (CC BY-SA 3.0)**.
 This applies to those original portions throughout the repository, including
 future original code and documentation, unless kj4dxk explicitly states otherwise.
 
-Attribution: **kj4dxk**, kj4dxk/ALDLai, https://github.com/kj4dxk/ALDLai.
+Attribution: **kj4dxk**, kj4dxk/OBD1and2, https://github.com/kj4dxk/OBD1and2.
+Preserve the original ALDLai provenance and attribution documented in docs/OBD1and2-Provenance.md.
 Retain applicable author credits, identify changes, and comply with the license's
 attribution and ShareAlike requirements.
 

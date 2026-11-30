@@ -1,5 +1,16 @@
 # Release notes
 
+## OBD1and2 2026.11.30.1150
+
+- First public standalone Windows x64 release; yellow engine icon without lettering.
+- Generic OBD-II read-only diagnostics through selected OBDLink USB/D2XX or Windows COM, with identity-based reconnect.
+- Dashboard, focused table, gauges, observed maps, logging, log replay and optional MQTT.
+- Preserved OBD-I ALDL decoder families and interface, with separate settings/logging.
+- Adapter identity verified; live Toyota ECU data has not yet been validated.
+- Validation: 184 tests, 179 passed and five capture-dependent skips; packaged OBD-II UI/parser/log/close checks passed.
+
+## Inherited ALDLai release history
+
 ## 2026.11.29.2338
 
 - Public standalone release combining the recent dashboard, mapping and adapter updates.

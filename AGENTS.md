@@ -1,5 +1,6 @@
 # OBD1and2 project instructions
 
+- This repository is public at the owner's explicit request.
 - This is an independent source copy of kj4dxk/ALDLai. Keep credentials, VINs, USB serial identifiers, live configuration and raw captures out of Git. Preserve original and third-party licensing. Do not modify the separate ALDLai working tree as part of this project.
 - Commit source changes here; use version tags for concrete releases. Do not invent historical commits.
 - Supported connections are FT232R through FTDI D2XX and compatible WinALDL sampling cables through Windows COM, explicitly authorized by the owner. Keep both reconnecting automatically; never scan ports by opening them or silently switch physical adapters.
