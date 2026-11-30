@@ -152,6 +152,7 @@ class OBD2Session:
         try:
             while not self.stop.is_set():
                 port=None
+                failure='Connection ended'
                 try:
                     available=self.ports_factory()
                     if not available:raise AdapterError('NO COM PORTS: connect the OBDLink USB adapter')
@@ -200,12 +201,13 @@ class OBD2Session:
                         self.stop.wait(.05)
                 except Cancelled:break
                 except Exception as exc:
+                    failure=str(exc)
                     if not self.stop.is_set():self.emit('error',error=str(exc),disconnected=True)
                 finally:
                     if port is not None:
                         try:port.close()
                         except OSError:pass
                 if not self.stop.is_set():
-                    self.emit('status',message=f'Disconnected · retrying selected adapter in {delay}s')
+                    self.emit('status',message=f'{failure} · retrying selected adapter in {delay}s')
                     self.stop.wait(delay);delay=min(5,delay*2)
         finally:self.log.close();self.events.put(dict(type='stopped',time=now()))

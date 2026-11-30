@@ -63,6 +63,7 @@ command=[sys.executable,'-m','PyInstaller','--noconfirm','--clean','--onefile',
          '--copy-metadata','paho-mqtt','--hidden-import','serial.tools.list_ports',
          '--hidden-import','serial.tools.list_ports_windows','--copy-metadata','pyserial']
 for source,target in [
+    (ROOT/'packaging'/'OBD1and2-README.txt','.'),
     (ROOT/'assets'/'OBD1and2.ico','assets'),(ROOT/'assets'/'OBD1and2.png','assets'),
     (ROOT/'assets'/'ALDLai.ico','assets'),(ROOT/'assets'/'ALDLai.png','assets'),
     (ROOT/'g2500_aldl'/'version.txt','g2500_aldl'),
