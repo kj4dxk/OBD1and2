@@ -24,6 +24,12 @@ def run(mode=None,offline=False):
                 from g2500_aldl.selection import selection_required
                 from g2500_aldl.storage import application_directory
                 ui=VanDisplay(root,offline=offline,setup_only=selection_required(),log_directory=application_directory()/'OBD1and2-ALDL')
+                from g2500_aldl.windows_icon import install
+                if ui.window_icon:ui.window_icon.close()
+                icon=Path(__file__).resolve().parent/'assets/OBD1and2.ico'
+                root.iconbitmap(default=str(icon))
+                ui.window_icon=install(root,icon)
+                root.aldlai_window_icon=ui.window_icon
                 root.title('OBD1and2 · OBD-I ALDL · '+__version__)
                 ttk.Button(ui.sidebar,text='OBD-II / RAV4',command=lambda:(change('obd2'),ui.close())).pack(side='bottom',fill='x',padx=10,pady=6)
             else:
