@@ -1,16 +1,15 @@
-"""Render the native OBD1and2 vector design as a yellow multi-size Windows icon."""
+"""Export the text-free yellow engine artwork at native Windows icon sizes."""
 from pathlib import Path
-from PIL import Image, ImageDraw, ImageFont
+from PIL import Image
 
 root = Path(__file__).resolve().parents[1]
-scale = 4
-image = Image.new('RGBA', (256*scale, 256*scale))
-draw = ImageDraw.Draw(image)
-draw.rounded_rectangle((8*scale, 8*scale, 248*scale, 248*scale),
-                       radius=38*scale, fill='#101b24', outline='#ffff00', width=10*scale)
-for text, baseline, size in [('OBD', 111, 88), ('1+2', 216, 104)]:
-    font = ImageFont.truetype('C:/Windows/Fonts/segoeuib.ttf', size*scale)
-    draw.text((128*scale, baseline*scale), text, font=font, fill='#ffff00', anchor='ms')
-image = image.resize((256, 256), Image.Resampling.LANCZOS)
+image = Image.open(root/'assets/obd1and2-engine-source.png').convert('RGBA')
+bounds = image.getbbox()
+if not bounds:raise ValueError('Engine artwork is empty')
+image = image.crop(bounds)
+image.thumbnail((248,248), Image.Resampling.LANCZOS)
+square = Image.new('RGBA',(256,256))
+square.alpha_composite(image,((256-image.width)//2,(256-image.height)//2))
+image = square
 image.save(root/'assets/OBD1and2.png')
 image.save(root/'assets/OBD1and2.ico', sizes=[(n,n) for n in (16,20,24,32,40,48,64,96,128,256)])

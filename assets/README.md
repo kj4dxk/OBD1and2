@@ -24,3 +24,7 @@ and shutdown. The regression test compares actual native icon pixels with the
 matching ICO resource, not just dimensions. Artwork and ICO contents are unchanged.
 API references: [LoadImage](https://learn.microsoft.com/en-us/windows/win32/api/winuser/nf-winuser-loadimagew)
 and [WM_GETICON](https://learn.microsoft.com/en-us/windows/win32/winmsg/wm-geticon).
+
+## OBD1and2 icon
+
+OBD1and2 uses the same engine silhouette in yellow, with black mechanical detail lines and no lettering. `obd1and2-engine-source.png` is the generated transparent source; `packaging/render_icon.py` exports the PNG and ten ICO sizes.
