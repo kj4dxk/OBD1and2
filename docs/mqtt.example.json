@@ -1,0 +1,10 @@
+{
+  "host": "pdeffenb.homeip.net",
+  "port": 1883,
+  "username": "YOUR_EXISTING_MQTT_USERNAME",
+  "password": "YOUR_EXISTING_MQTT_PASSWORD",
+  "discovery_prefix": "homeassistant",
+  "birth_topic": "homeassistant/status",
+  "birth_payload": "online",
+  "tls": false
+}

@@ -1,0 +1,34 @@
+UART / LOGGER EXTRACTION (v0.2)
+==============================
+0x421240: thread worker; newly created function in Ghidra for this extraction.
+0x4212b3..0x421391: batch-processing loop, emulated directly by uart_oracle.py.
+0x45b668=0x10: sample mask set by0x421510 on open.
+0x45b264: pending-byte array.0x45b664: pending-byte count.
+0x4212c9: logical ones run; signed char >8 -> state1.
+0x4212f9: state1 delivers previous bytes through0x401030, then state2.
+0x421319: state2 expects0(start), sets accumulator0/state3.
+0x421326..0x421372: states3..10 add weights128..1; store byte; state2.
+0x401030: copies callback frame into ring buffer; caps lengths at29; updates GUI.
+Python preserves actual lengths for error reporting and bounds its own buffer.
+
+0x421510: port open, baud from COMBAUD(default2400),8N1, queues1024/1024.
+0x4218a0: flow control off; DTR_CONTROL_ENABLE/RTS_CONTROL_ENABLE.
+0x4219e0: read interval MAXDWORD,total multiplier0,constant0 (event-based immediate reads).
+0x421a50: write timeout multiplier0,constant1000ms.
+0x421e50: DeviceIoControl0x1b007c escape insertion disabled(value0). Python uses
+normal pyserial raw reads; does not call this legacy Windows driver operation.
+Python read polling is bounded0.25s; state and payload semantics do not depend on chunking.
+
+0x418e50: combined logger: elapsed timeGetTime, selected RAW/SENSOR/FLAG/ERROR blocks.
+0x417470: profile13 sensor output and chosen unit system.
+0x4195c0: flag output low-to-high bit order.
+0x4541d0='%.0f',0x4541d8='%.1f',0x4541c8='%.3f',0x4540e8='%u'.
+The .txt log is post-decoding decimal TSV, not an escaped UART dump.
+
+The first worker decompilation has inaccurate stack-array/register variables;
+uart-worker-assembly.txt is authoritative. Oracle fixture generation executes
+actual instructions and preserves state between receive chunks. Completed-frame
+callback is stubbed to collect its input before downstream ring/GUI processing.
+
+Live cable not exercised by the library yet. Existing log validates payload/sensor
+conversions only. UART tests based on re-encoded real payloads remain synthetic.

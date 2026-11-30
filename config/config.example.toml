@@ -1,0 +1,18 @@
+format_version = 1
+active_profile = "profiles/16146299.toml"
+
+[transport]
+backend = "ft232r_d2xx"
+serial_number = "FTVMY5QN"
+baudrate = 4800
+auto_profile = true
+
+[mqtt]
+host = "192.168.0.240"
+port = 1883
+username = "YOUR_MQTT_USERNAME"
+password = "YOUR_MQTT_PASSWORD"
+discovery_prefix = "homeassistant"
+birth_topic = "homeassistant/status"
+birth_payload = "online"
+tls = false

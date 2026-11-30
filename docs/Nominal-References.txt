@@ -1,0 +1,62 @@
+Nominal references - researched November 28, 2026
+
+The dashboard deliberately shows values/units only, with no annotations.
+These are reference conditions, not an automatic pass/fail assessment.
+Blank cells mean no single defensible fixed nominal, rather than zero.
+
+RPM / IDLE RPM: 525 RPM is the 1992 manual's automatic transmission,
+Drive, fully warmed, closed-loop specification below 8500 GVWR. Above
+8500 GVWR the manual specifies 550 RPM. Door-label GVWR and installed
+calibration have not been physically verified. This is not a Park/Neutral
+or cold-start specification. IDLE RPM uses the same warm-Drive reference,
+not an assertion that the ECM requests 525 under all conditions.
+IAC: 5-30 steps under the same conditions, with altitude/mileage adjustments.
+https://charm.li/GMC/1992/G%202500%203%2F4%20Ton%20Van%20V8-350%205.7L/Repair%20and%20Diagnosis/Maintenance/Tune-up%20and%20Engine%20Performance%20Checks/Idle%20Speed/Specifications/Idle%20Speed/
+
+MAP: 101.325 kPa is standard sea-level atmosphere, engine stopped.
+Running idle MAP will be substantially lower. Actual atmospheric pressure
+varies with altitude and weather. This is a reference, not an idle target.
+https://www.bipm.org/en/committees/cg/cgpm/10-1954/resolution-4
+
+O2: 0.450 V is the ECM reference/crossover near stoichiometric mixture.
+A hot sensor in closed loop should switch above/below this voltage rather
+than hold it steady. A cold/disconnected circuit can also show the bias.
+https://charm.li/GMC/1992/G%202500%203%2F4%20Ton%20Van%20V8-350%205.7L/Repair%20and%20Diagnosis/Sensors%20and%20Switches/Sensors%20and%20Switches%20-%20Powertrain%20Management/Sensors%20and%20Switches%20-%20Computers%20and%20Control%20Systems/Oxygen%20Sensor/Description%20and%20Operation/
+
+CT: 196-222 F warm-operation reference from the 1994 GMC 5.7L service
+procedure. This is an adjacent-year engine reference, not a verified
+1992 calibration threshold or an overheat diagnostic limit.
+https://charm.li/GMC/1994/C%201500%20Truck%202WD%20V8-350%205.7L/Repair%20and%20Diagnosis/Powertrain%20Management/Computers%20and%20Control%20Systems/Adjustments/
+
+VOLT: 13.8-14.2 V is Delphi's general conventional-alternator reference
+with the engine running. Not a precise 1992 regulator specification;
+temperature, load and voltage drop affect the ECM reading.
+https://www.delphiautoparts.com/en-gb/mom/how-to/article/how-to-assess-the-serviceability-of-an-alternator
+
+INT / BLM: 128 counts is the neutral fuel-correction center, not a
+requirement that every reading equal 128. Short/long correction can move.
+https://charm.li/Oldsmobile/1986/Delta%2088%20V6-231%203.8L/Repair%20and%20Diagnosis/Technical%20Service%20Bulletins/All%20Technical%20Service%20Bulletins/ECM%20-%20Integrator%2FBlock%20Learn%20Information%20and%20Operation/
+https://www.snapon.com/Files/Diagnostics/UserManuals/AsianImportVehicleCommunicationSoftwareManual_EAZ0025B02H.pdf
+
+MPH: 0 for a stationary van. TPS / SCALED TPS: 0 percent closed-throttle
+reference; WinALDL voltage endpoints affect TPS, and a small offset can
+occur. These are meanings of the displayed quantities, not tune-up limits.
+
+PROMID: calibration identifier, no universal nominal. KNOCK CNT and O2 CNT:
+cumulative/wrapping event counters, no fixed normal absolute count. FP:
+state/wiring-dependent pump switch voltage, no verified fixed nominal.
+
+Status reference context: stationary warm idle, Park/Neutral, A/C off,
+normal driving interface with diagnostic mode not commanded. Thus VSS=0,
+TEST=0, DIAG=0, ALDL=0, IDLE=1, FLOOD=0, LOW BAT=0, CL=1, TCC=0, PN=1,
+NO HIGH=1 and NO AC=1. CL=1 means closed-loop operation specifically;
+open-loop idle can be commanded normally by calibration. These are
+conditional state references inferred from the recovered WinALDL labels,
+not universal required states. Other status cells stay blank because
+pulse history, startup, mixture switching, accessories or calibration
+prevent one fixed reference. RPM's factory Drive test and PN's stationary
+Park/Neutral reference intentionally describe different test conditions.
+
+DTC descriptions retain WinALDL's recovered bitmap meanings with acronyms
+expanded for display. They are reported circuit/system conditions, not
+proof that the named component has failed. Unused bits remain 'Not used'.

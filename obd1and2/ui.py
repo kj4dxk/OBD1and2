@@ -1,0 +1,301 @@
+"""Dark sidebar/table shell using ALDLai's ports, chrome, gauges and maps."""
+import json
+import os
+import queue
+import re
+import threading
+import time
+from collections import deque
+from datetime import datetime,timezone
+from pathlib import Path
+from types import SimpleNamespace
+import tkinter as tk
+from tkinter import ttk,messagebox
+from g2500_aldl.connections import available_ports
+from g2500_aldl.touch_ui import pixels,touch_list
+from g2500_aldl.storage import application_directory
+from g2500_aldl.map_view import MapView
+from g2500_aldl.maps import ObservedMaps
+from . import __version__
+from .pids import PIDS
+from .session import OBD2Session,load_config,save_config,newest_recording
+
+GREEN='#39ff14';ORANGE='#ff9900'
+GAUGES=(('RPM','Engine Speed','RPM','',0,6000,0),('Speed','Vehicle Speed','km/h','',0,180,0),
+        ('ECT','Coolant Temperature','°C','',-20,130,1),('TPS','Throttle Position','%','',0,100,1),
+        ('MAP','Manifold Absolute Pressure','kPa','',0,110,0),('MAF','Mass Air Flow','g/s','',0,200,2),
+        ('Advance','Timing Advance','°','',-20,60,1),('ECU Voltage','Control Module Voltage','V','',0,18,2),
+        ('LTFT B1','Long-term Fuel Correction','%','',-40,40,1),('STFT B1','Short-term Fuel Correction','%','',-40,40,1))
+GAUGE_PIDS=(12,13,5,17,11,16,14,66,7,6)
+
+
+def format_value(record):
+    value=record['value'];unit=record.get('unit','')
+    if isinstance(value,(float,int)) and not isinstance(value,bool):return f'{value:.2f}'.rstrip('0').rstrip('.')+(' '+unit if unit else '')
+    return json.dumps(value,ensure_ascii=False,separators=(', ',': '))
+
+
+class OBD2Display:
+    def __init__(self,root,on_mode=None,offline=False):
+        self.root=root;self.on_mode=on_mode;self.settings=load_config();self.stop=threading.Event()
+        self.events=queue.Queue();self.worker=None;self.session=None;self.closing=False;self.page='Dashboard'
+        from .mqtt import Publisher
+        self.mqtt=Publisher(application_directory()/'OBD1and2-mqtt.json',self.settings.get('vehicle','OBD-II'),
+                            lambda:self.events.put(dict(type='close')))
+        self.latest={};self.history={};self.received={};self.faults={};self.status='Choose the OBDLink in Config, then Save and connect'
+        self.last_live=None;self.ecu=None;self.ports={};self.started=time.monotonic();self.timer=None;self.port_timer=None
+        self.saved_path,self.latest=newest_recording()
+        for key,record in self.latest.items():self.history[key]=deque([record],maxlen=8)
+        root.title(f'OBD1and2 · {self.settings.get("vehicle","OBD-II")} · {__version__}')
+        root.configure(bg='#202020')
+        w=root.winfo_screenwidth();h=root.winfo_screenheight();width=max(760,w//2)
+        root.geometry(f'{width}x{h-50}+{max(0,w-width)}+0');root.minsize(760,650)
+        style=ttk.Style(root);style.theme_use('clam')
+        style.configure('TFrame',background='#202020');style.configure('TLabel',background='#202020',foreground='white')
+        style.configure('TButton',font=('Segoe UI',12),padding=(14,14),background='#3b3b3b',foreground='white')
+        style.configure('Treeview',background='#050909',fieldbackground='#050909',foreground=GREEN,rowheight=pixels(root,48),font=('Segoe UI',11))
+        style.configure('Treeview.Heading',background='#333333',foreground='white',font=('Segoe UI',11,'bold'))
+        self.sidebar=ttk.Frame(root,padding=8);self.sidebar.pack(side='left',fill='y')
+        for name in ('Config','Dashboard','Focused','Gauges','Maps','Log','Specification'):
+            ttk.Button(self.sidebar,text=name,command=lambda n=name:self.show(n)).pack(fill='x',pady=3)
+        ttk.Button(self.sidebar,text='OBD-I / ALDL',command=self.obd1).pack(side='bottom',fill='x',pady=10)
+        self.content=ttk.Frame(root);self.content.pack(side='left',fill='both',expand=True)
+        self.header=ttk.Label(self.content,text=self.status,wraplength=700,font=('Segoe UI',11));self.header.pack(fill='x',padx=10,pady=8)
+        self.header.bind('<Configure>',lambda e:self.header.configure(wraplength=max(100,e.width)))
+        self.host=ttk.Frame(self.content);self.host.pack(fill='both',expand=True)
+        self.footer=ttk.Label(self.content,text='',wraplength=700,font=('Segoe UI',10));self.footer.pack(fill='x',padx=8,pady=6)
+        self.footer.bind('<Button-1>',lambda e:self.open_log_folder())
+        self.pages={};self.build_config();self.build_table();self.build_gauges();self.build_log()
+        self.maps=ObservedMaps(application_directory()/'OBD2-maps'/re.sub(r'[^A-Za-z0-9_-]+','_',self.settings.get('vehicle','OBD-II')),'obd2')
+        self.map_view=MapView(self.host,self.maps);self.map_view.buttons['IAC'].pack_forget()
+        self.map_view.buttons['BLM'].configure(text='LTFT B1');self.map_view.buttons['INT'].configure(text='STFT B1')
+        self.pages['Maps']=self.map_view
+        spec=ttk.Frame(self.host,padding=20)
+        ttk.Label(spec,text=('OBDLink 408101 / hardware r2.7: verified STN1100 v3.3.0 at 115200 baud.\n\n'
+            'OBD-II uses ASCII request/response commands, not ALDL pulse sampling. '
+            'The OBDLink handles the vehicle bus; use its complete OBD-II cable. No ALDL 10 kΩ resistor.\n\n'
+            'Automatic vehicle protocol detection. Only standard read-only services 01, 03, 07, 09 and 0A. '
+            'Generic emissions data only: Toyota ABS, SRS, body and enhanced transmission PIDs are not implemented.\n\n'
+            'PID support is discovered from the vehicle. Missing data is not zero. Each ECU and PID retains its own timestamp. '
+            'Values are polled sequentially, not a simultaneous engine snapshot. Maps require fresh RPM/MAP and matching ECU values. '
+            'Map trim labels BLM/INT in inherited explanatory text correspond to LTFT/STFT for this OBD-II view.\n\n'
+            'Logs capture raw replies and decoded values in OBD2_*_LOG.jsonl, separate from WinALDL logs. '
+            'Newer unsupported PID formats are retained as raw hexadecimal data. '
+            'No fault clearing, programming, active tests or firmware flashing commands are sent.'),
+            wraplength=650,justify='left',font=('Segoe UI',12)).pack(fill='both',expand=True)
+        self.pages['Specification']=spec
+        self.show('Dashboard' if self.settings.get('com_port') else 'Config')
+        from g2500_aldl.windows_chrome import apply
+        root.update_idletasks();apply(root)
+        from g2500_aldl.windows_icon import install
+        self.window_icon=install(root,Path(__file__).resolve().parents[1]/'assets/OBD1and2.ico')
+        root.protocol('WM_DELETE_WINDOW',self.close)
+        self.refresh_ports();self.poll()
+        if self.settings.get('com_port') and not offline:self.start()
+
+    def build_config(self):
+        frame=ttk.Frame(self.host,padding=15);self.pages['Config']=frame
+        ttk.Label(frame,text='2015 Toyota RAV4 · Generic OBD-II / OBDLink',font=('Segoe UI',15,'bold')).pack(anchor='w',pady=8)
+        ttk.Label(frame,text='Select the OBDLink COM port. Ports refresh without opening them. USB UART baud is separate from the vehicle bus speed.',
+                  wraplength=650).pack(fill='x',pady=8)
+        self.vehicle=tk.StringVar(value=self.settings.get('vehicle','2015 Toyota RAV4'))
+        ttk.Entry(frame,textvariable=self.vehicle,font=('Segoe UI',16)).pack(fill='x',pady=8,ipady=12)
+        self.port_table=ttk.Treeview(frame,columns=('port','description'),show='headings',height=5,selectmode='browse')
+        for key,label in (('port','COM Port'),('description','Adapter Identity')):self.port_table.heading(key,text=label)
+        self.port_table.column('port',width=100,stretch=False);self.port_table.column('description',width=400)
+        self.port_table.pack(fill='both',expand=True);touch_list(self.port_table,pixels(self.root,48))
+        baud_area=ttk.Frame(frame);baud_area.pack(fill='x',pady=10)
+        self.baud=tk.IntVar(value=self.settings.get('baudrate',115200))
+        ttk.Label(baud_area,text='Adapter baud:').pack(side='left')
+        for rate in (115200,38400,9600):
+            tk.Radiobutton(baud_area,text=str(rate),variable=self.baud,value=rate,indicatoron=False,
+                           font=('Segoe UI',12),padx=15,pady=12,bg='#333333',fg='white',selectcolor='#004080').pack(side='left',padx=3)
+        ttk.Button(frame,text='Save and connect',command=self.save_connect).pack(anchor='e',pady=12)
+
+    def build_table(self):
+        frame=ttk.Frame(self.host);self.pages['Dashboard']=self.pages['Focused']=frame
+        self.ecu_bar=ttk.Frame(frame);self.ecu_bar.pack(fill='x')
+        ttk.Button(frame,text='Selected parameter details',command=self.parameter_details).pack(anchor='e',padx=8,pady=4)
+        self.dtc_label=ttk.Label(frame,text='FAULT CODES · not read yet',wraplength=700);self.dtc_label.pack(fill='x',padx=8,pady=6)
+        area=ttk.Frame(frame);area.pack(fill='both',expand=True)
+        self.table=ttk.Treeview(area,columns=('acro','name','nominal','latest','age',*map(str,range(1,7))),show='headings',height=15)
+        for key,label,width in [('acro','Parameter',120),('name','Full Name',240),('nominal','Nominal',80),('latest','Most Recent',160),('age','Age',75),*((str(i),f'Older {i}',140) for i in range(1,7))]:
+            self.table.heading(key,text=label);self.table.column(key,width=width,minwidth=60,stretch=key=='name')
+        ys=ttk.Scrollbar(area,orient='vertical',command=self.table.yview);ys.pack(side='right',fill='y')
+        xs=ttk.Scrollbar(frame,orient='horizontal',command=self.table.xview);xs.pack(side='bottom',fill='x')
+        self.table.configure(yscrollcommand=ys.set,xscrollcommand=xs.set);self.table.pack(fill='both',expand=True)
+        touch_list(self.table,pixels(self.root,48))
+        self.table.tag_configure('stale',foreground='#999999');self.table.tag_configure('live',foreground=GREEN)
+
+    def build_gauges(self):
+        self.gauge_canvas=tk.Canvas(self.host,bg='#050909',highlightthickness=0);self.pages['Gauges']=self.gauge_canvas
+
+    def build_log(self):
+        frame=ttk.Frame(self.host,padding=20);self.pages['Log']=frame
+        ttk.Label(frame,text='OBD-II JSONL capture (raw replies + decoded parameters)').pack(anchor='w',pady=12)
+        self.log_path=tk.StringVar();ttk.Entry(frame,textvariable=self.log_path,font=('Segoe UI',12),state='readonly').pack(fill='x',ipady=12)
+        ttk.Button(frame,text='Open latest log',command=self.open_log).pack(anchor='w',pady=10)
+        ttk.Button(frame,text='Open containing folder',command=self.open_log_folder).pack(anchor='w',pady=10)
+        ttk.Button(frame,text='Copy file path',command=lambda:(self.root.clipboard_clear(),self.root.clipboard_append(self.log_path.get()))).pack(anchor='w',pady=10)
+
+    def show(self,name):
+        for frame in set(self.pages.values()):frame.pack_forget()
+        self.pages[name].pack(fill='both',expand=True);self.page=name
+        if name=='Focused':self.header.pack_forget();self.footer.pack_forget();self.dtc_label.pack_forget()
+        else:
+            if not self.header.winfo_manager():self.header.pack(fill='x',padx=10,pady=8,before=self.host)
+            if not self.footer.winfo_manager():self.footer.pack(fill='x',padx=8,pady=6)
+            if not self.dtc_label.winfo_manager():self.dtc_label.pack(fill='x',padx=8,pady=6,before=self.table.master)
+
+    def refresh_ports(self):
+        if self.closing:return
+        try:self.ports={p.device:p for p in available_ports()}
+        except OSError:self.ports={}
+        selected=self.port_table.selection()
+        wanted=selected[0] if selected else self.settings.get('com_port','')
+        if not selected and self.settings.get('com_serial'):
+            try:
+                from .session import selected_port
+                wanted=selected_port(self.settings,tuple(self.ports.values())).device
+            except OSError:pass
+        for key in self.port_table.get_children():
+            if key not in self.ports:self.port_table.delete(key)
+        for key,port in self.ports.items():
+            values=(key,port.description+' · '+(port.serial or port.hwid))
+            if self.port_table.exists(key):self.port_table.item(key,values=values)
+            else:self.port_table.insert('','end',iid=key,values=values)
+        if wanted in self.ports:self.port_table.selection_set(wanted)
+        self.port_timer=self.root.after(1000,self.refresh_ports)
+
+    def save_connect(self):
+        if not self.port_table.selection():messagebox.showerror('Choose adapter','Tap the OBDLink COM port.',parent=self.root);return
+        chosen=self.ports.get(self.port_table.selection()[0])
+        if chosen is None:return
+        settings=dict(mode='obd2',vehicle=self.vehicle.get().strip() or 'OBD-II vehicle',baudrate=self.baud.get(),**chosen.settings())
+        try:save_config(settings)
+        except (OSError,ValueError) as exc:messagebox.showerror('Save configuration',str(exc),parent=self.root);return
+        if settings['vehicle']!=self.settings.get('vehicle') and self.on_mode:
+            self.close(mode='obd2');return
+        self.settings=settings;self.status='Connecting selected adapter…';self.show('Dashboard')
+        self.stop.set()
+        def restart():
+            if self.worker and self.worker.is_alive():self.root.after(100,restart);return
+            self.start()
+        restart()
+
+    def start(self):
+        self.stop=threading.Event();self.last_live=None;self.received.clear()
+        self.session=OBD2Session(self.settings,self.stop,self.events)
+        self.worker=threading.Thread(target=self.session.run,daemon=True,name='OBDLink owner');self.worker.start()
+
+    def set_ecu(self,ecu):self.ecu=ecu;self.render()
+
+    def parameter_details(self):
+        if not self.table.selection():return
+        parts=self.table.selection()[0].split('-');record=self.latest.get((parts[0],int(parts[1])))
+        if record is None:return
+        window=tk.Toplevel(self.root);window.title('OBD1and2 · '+record['name']);window.geometry('720x600')
+        text=tk.Text(window,bg='#050909',fg=GREEN,font=('Consolas',12),wrap='word',padx=15,pady=15)
+        text.pack(fill='both',expand=True);text.insert('1.0',json.dumps(record,indent=2,ensure_ascii=False));text.configure(state='disabled')
+
+    def bridge(self,ecu,fresh=True):
+        def value(pid):
+            key=(ecu,pid)
+            if fresh and time.monotonic()-self.received.get(key,-1e9)>3:return None
+            result=self.latest.get(key,{}).get('value')
+            return result if isinstance(result,(int,float)) and not isinstance(result,bool) else None
+        speed=value(13);ect=value(5);ltft=value(7);stft=value(6)
+        oxygen=self.latest.get((ecu,0x14),{}).get('value',{})
+        oxygen=oxygen.get('voltage_V') if isinstance(oxygen,dict) and (not fresh or time.monotonic()-self.received.get((ecu,0x14),-1e9)<=3) else None
+        return SimpleNamespace(rpm=value(12),map_kpa=value(11),tps_percent=value(17),
+            speed_mph=speed/1.609344 if speed is not None else 0,
+            coolant_f=ect*1.8+32 if ect is not None else None,oxygen_voltage=oxygen,
+            block_learn=128*(1+ltft/100) if ltft is not None else None,
+            integrator=128*(1+stft/100) if stft is not None else None,
+            data_standard='obd2',prom_id=int(ecu,16) if ecu!='ECU' else 0)
+
+    def accept(self,record):
+        kind=record['type']
+        self.mqtt.submit(record)
+        if kind=='pid':
+            key=(record['ecu'],record['pid']);self.latest[key]=record
+            self.history.setdefault(key,deque(maxlen=8)).appendleft(record)
+            self.received[key]=time.monotonic();self.last_live=time.monotonic()
+            if self.ecu is None:self.ecu=record['ecu']
+            metrics={6:{'INT'},7:{'BLM'},12:{'Samples'},0x14:{'O2'},17:{'TPS'}}.get(record['pid'])
+            if metrics:self.maps.observe(self.bridge(record['ecu']),time.monotonic(),metrics=metrics)
+        elif kind=='dtc':self.faults[(record['ecu'],record['category'])]=record['codes']
+        elif kind=='status':self.status=record['message']
+        elif kind=='error':
+            self.status=record['error']
+            if record.get('disconnected'):
+                self.last_live=None;self.received.clear();self.maps.reset_transients()
+        elif kind=='adapter':self.status=f'{record["port"]} · {record["identity"].get("STDI","")} · adapter {record["voltage"]}'
+
+    def render(self):
+        ecus=sorted({ecu for ecu,pid in self.latest})
+        if ecus and self.ecu not in ecus:self.ecu=ecus[0]
+        current=tuple(w.cget('text') for w in self.ecu_bar.winfo_children())
+        if current!=tuple('ECU '+e for e in ecus):
+            for widget in self.ecu_bar.winfo_children():widget.destroy()
+            for ecu in ecus:ttk.Button(self.ecu_bar,text='ECU '+ecu,command=lambda e=ecu:self.set_ecu(e)).pack(side='left',padx=3,pady=4)
+        self.dtc_label.configure(text='FAULT CODES · '+(' | '.join(f'{ecu} {category}: '+(', '.join(codes) or 'none') for (ecu,category),codes in sorted(self.faults.items())) or 'not read yet'))
+        wanted=set()
+        for (ecu,pid),record in sorted(self.latest.items()):
+            if ecu!=self.ecu:continue
+            key=(ecu,pid);iid=f'{ecu}-{pid}';wanted.add(iid)
+            received=self.received.get(key);age=time.monotonic()-received if received is not None else None
+            spec=PIDS.get(pid);history=list(self.history.get(key,()))
+            values=(record['acronym'],record['name'],spec.nominal if spec else '',format_value(record),
+                    f'{age:.1f}s' if age is not None else 'saved',*(format_value(r) for r in history[1:7]))
+            tag='live' if age is not None and age<=5 else 'stale'
+            if self.table.exists(iid):self.table.item(iid,values=values,tags=(tag,))
+            else:self.table.insert('','end',iid=iid,values=values,tags=(tag,))
+        for iid in self.table.get_children():
+            if iid not in wanted:self.table.delete(iid)
+        stale=self.last_live is None or time.monotonic()-self.last_live>5
+        rpm=self.latest.get((self.ecu,12),{}).get('value') if time.monotonic()-self.received.get((self.ecu,12),-1e9)<=5 else None
+        state='WAITING FOR LIVE DATA' if stale else 'ENGINE RUNNING' if rpm and rpm>0 else 'ECU REPORTING · ENGINE STOPPED' if rpm==0 else 'ECU REPORTING'
+        self.header.configure(text=state+' · '+self.status,foreground=ORANGE if stale else GREEN)
+        log=self.session.log if self.session else None
+        path=log.path if log and log.path else self.saved_path
+        self.log_path.set(str(path or ''))
+        self.footer.configure(text=f'Uptime {int(time.monotonic()-self.started)}s · {self.mqtt.status} · Log: {path or "not started"}'+(' · LOG ERROR: '+log.error if log and log.error else ''))
+        if self.page=='Gauges':
+            from g2500_aldl.gauges import draw
+            readings={g[0]:self.latest.get((self.ecu,pid),{}).get('value') for g,pid in zip(GAUGES,GAUGE_PIDS)}
+            stale_keys={g[0] for g,pid in zip(GAUGES,GAUGE_PIDS) if time.monotonic()-self.received.get((self.ecu,pid),-1e9)>5}
+            draw(self.gauge_canvas,None,state,ORANGE if stale else GREEN,readings_override=readings,gauge_specs=GAUGES,stale_keys=stale_keys)
+        if self.page=='Maps':
+            if self.ecu is not None:self.maps.context=('obd2',int(self.ecu,16) if self.ecu!='ECU' else 0)
+            self.map_view.refresh()
+
+    def poll(self):
+        if self.closing:return
+        for _ in range(1000):
+            try:
+                record=self.events.get_nowait()
+                if record['type']=='close':self.close();return
+                self.accept(record)
+            except queue.Empty:break
+        self.render();self.timer=self.root.after(250,self.poll)
+
+    def open_log(self):
+        if self.log_path.get():os.startfile(self.log_path.get())
+
+    def open_log_folder(self):os.startfile(str(Path(self.log_path.get()).parent if self.log_path.get() else application_directory()))
+
+    def obd1(self):
+        if self.on_mode:self.close(mode='obd1')
+
+    def close(self,mode=None):
+        if self.closing:return
+        self.closing=True;self.stop.set();self.maps.request_close();self.mqtt.close()
+        for timer in (self.timer,self.port_timer):
+            if timer is not None:self.root.after_cancel(timer)
+        def finish():
+            if (self.worker and self.worker.is_alive()) or not self.maps.done.is_set():self.root.after(100,finish);return
+            if mode and self.on_mode:self.on_mode(mode)
+            if self.window_icon:self.window_icon.close()
+            self.root.destroy()
+        finish()

@@ -1,0 +1,29 @@
+format_version = 1
+
+[vehicle]
+year = 1991
+make = "GMC"
+model = "C1500"
+drive = "2WD"
+engine = "5.7L TBI"
+transmission = "700R4"
+transmission_confirmed_by_owner = true
+notes = "1991 GMC C1500 2WD, 5.7L TBI, 700R4 transmission."
+
+[ecu]
+service_number = "1227747"
+physically_verified = false
+identification = "Provisional expected ECM for 1991 5.7L TBI without 4L80-E; confirm installed label and PROM"
+mask = "$42"
+mask_verified = false
+datastream = "A058"
+datastream_verified = false
+
+[decoder]
+winaldl_profile = "1227747"
+implemented = true
+data_standard = "a058"
+frame_bytes = 20
+notes = "A058 published 20-byte decoder; WinALDL 1227747 compatibility is a separate mode. Confirm installed ECM/PROM and validate with a capture."
+tps_min_voltage = 0.54
+tps_max_voltage = 4.60

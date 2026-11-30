@@ -1,0 +1,112 @@
+{
+  "fields": [
+    "MW2",
+    "PROMIDA",
+    "PROMIDB",
+    "IAC",
+    "CT",
+    "MPH",
+    "MAP",
+    "RPM",
+    "TPS",
+    "INT",
+    "O2",
+    "MALFFLG1",
+    "MALFFLG2",
+    "MALFFLG3",
+    "MWAF1",
+    "VOLT",
+    "MCU2IO",
+    "KNOCK_CNT",
+    "BLM",
+    "O2_CNT",
+    "SWITCH_VOLTAGE",
+    "IDLE_RPM",
+    "SCALED_TPS"
+  ],
+  "constants": {
+    "0x449ad4": 0.0044200001284480095,
+    "0x449ad8": 0.36900368332862854,
+    "0x449adc": 28.059999465942383,
+    "0x449ae0": 0.019600000232458115,
+    "0x449ae4": 1.6089999675750732,
+    "0x449ae8": 32.0,
+    "0x449aec": 0.20000000298023224,
+    "0x449af0": 9.0,
+    "0x449af4": 0.10000000149011612,
+    "0x449b28": 0.390625,
+    "0x449b2c": 12.5,
+    "0x449c40": 100.0,
+    "0x449b30": 194.31322336,
+    "0x449b38": 4.5053612271,
+    "0x449b40": 0.071287272782,
+    "0x449b48": 0.0005882172841400001,
+    "0x449b50": 2.2893083314e-06,
+    "0x449b58": 3.3812040018000003e-09
+  },
+  "flags_low_bit_first": {
+    "MW2": [
+      "Vss Pulse Occured",
+      "ESC 43B Ready for PE / OL Idle Flag",
+      "DRP Occured",
+      "Factory Test Mode (3.9k Ohms",
+      "Diagnostic Mode (0 Ohms)",
+      "ALDL Mode (10k Ohms)",
+      "1st time Idle Flag / High Bat Voltage",
+      "Idle Flag"
+    ],
+    "MWAF1": [
+      "Clear Flood Flag / Not Closed Loop",
+      "BLM Enable Flag",
+      "Low Battery (IAC Inhibited)",
+      "4-3 Downshift for TCC unlock / AF Cold Park",
+      "Asynchronous Fuel Flag",
+      "Old High Gear Flag / CL Idle",
+      "Rich Flag",
+      "Closed Loop Flag"
+    ],
+    "MCU2IO": [
+      "AIR Switch / Fan #1 / Idle Kicker Light",
+      "AIR Divert / Fan #2",
+      "A/C Disabled",
+      "TCC Locked",
+      "Park/Neutral",
+      "No High Gear",
+      "Idle Kicker Switch / Heated Windshield",
+      "No A/C Requested"
+    ]
+  },
+  "dtcs_low_bit_first": {
+    "MALFFLG1": [
+      "24  VSS (Vehicle Speed Sensor)",
+      "23  IAT / MAT low (Air Temperature)",
+      "22  TPS low (Throttle Position Sensor)",
+      "21  TPS high (Throttle Position Sensor)",
+      "15  CT low (Coolant Temperature)",
+      "14  CT high (Coolant Temperature)",
+      "13  Oxygen sensor",
+      "12  Engine not running"
+    ],
+    "MALFFLG2": [
+      "42  EST (Electronic Spark Timing)",
+      "41  Not Used",
+      "35  Not Used",
+      "34  MAP low (Manifold Air Pressure)",
+      "33  MAP high (Manifold Air Pressure)",
+      "32  EGR (Exhaust Gas Recirculation)",
+      "31  Governor Fail",
+      "25  IAT / MAT high (Air Temperature)"
+    ],
+    "MALFFLG3": [
+      "55  ADU error",
+      "54  Fuel Pump Relay Faliure",
+      "53  Not Used",
+      "52  CAL Pack missing",
+      "51  PROM error",
+      "45  O2 rich (Oxygen sensor)",
+      "44  O2 lean (Oxygen sensor)",
+      "43  Knock ESC"
+    ]
+  },
+  "bit_order_evidence": "FUN_004195c0 serializes bits 0 through 7; FUN_00416440 uses MWAF1 & 0x80 for closed loop."
+}

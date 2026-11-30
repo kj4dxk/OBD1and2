@@ -1,0 +1,26 @@
+format_version = 1
+
+[vehicle]
+year = 1992
+make = "GMC"
+model = "G2500 Vandura"
+engine = "5.7L TBI L05"
+vin = "1GDEG25K8N7501591"
+transmission = "700R4"
+transmission_confirmed_by_owner = true
+
+[ecu]
+service_number = "16146299"
+physically_verified = false
+identification = "Expected from vehicle application; confirm ECM label and PROM"
+mask = "$99"
+mask_verified = false
+datastream = "A179"
+
+[decoder]
+data_standard = "a179"
+winaldl_profile = "16144288"
+implemented = true
+frame_bytes = 23
+tps_min_voltage = 0.54
+tps_max_voltage = 4.60

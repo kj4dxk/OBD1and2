@@ -1,0 +1,151 @@
+# Release notes
+
+## 2026.11.29.2338
+
+- Public standalone release combining the recent dashboard, mapping and adapter updates.
+- Smooth coolant, fuel-correction and voltage colors; per-sample knock increments; mirrored binary nominals and dimmed stale readings on Dashboard and Focused.
+- Recent map averages use a 15-second exponential window with a three-second half-life; untouched cells remain saved, new visits replace old estimates. Steady-idle IAC waits for settling; return-to-idle events remain separate.
+- Paired TPS, IAC and O2 maps, readable five-value legends and corrected axes.
+- Unified USB/COM adapter selection, explicit replacement Connect shortcut, reliable FT232R handle checks and automatic reconnect. Manual/Not listed years use engine N/A.
+- Save at bottom right; navigation cancels unsaved choices. Open WinALDL notes in the default text-file app. Update portable instructions to match.
+- Validation: 154 tests completed, five capture-dependent checks skipped; standalone EXE smoke test required before publishing.
+
+## 2026.11.29.2322
+
+- Remove the embedded WinALDL application/bit-notes area from Config. Keep a button that opens the selected ECU notes as a TXT in the Windows default app.
+- Generate WinALDL-Application-and-Bit-Notes.txt beside the EXE/settings, retaining reference content and source link. Replace atomically and preserve the existing file on write failure.
+- Give the freed space to the vehicle chooser; keep Save at bottom right. 154 tests completed; five capture-dependent checks skipped.
+
+## 2026.11.29.2319
+
+- Hide the adapter-list scrollbar when every row fits. Show it automatically when hot-plug changes or resizing cause vertical overflow.
+- Verify short and long lists, resizing, and shrinking a scrolled list. 153 tests completed; five capture-dependent checks skipped.
+
+## 2026.11.29.2318
+
+- Offer Connect beside the missing-adapter status when exactly one replacement physical adapter is clear. Prefer the current connection method for FT232R USB/COM aliases.
+- Require a click, revalidate inventory, persist the selected connection and restart gracefully without changing the vehicle. Hide ambiguous/busy offers and remove the notice when connected.
+- Validate selection, duplicate paths, disappearance before click, persistence and vehicle preservation. 152 tests completed; five capture-dependent checks skipped.
+
+## 2026.11.29.2313
+
+- Add Manual to the year chooser with the same ECU options as Not listed. Both use engine N/A.
+- Preserve compatibility with earlier saved Not listed engine selections.
+- Verify both chooser paths and configuration round trips. 150 tests completed; five capture-dependent checks skipped.
+
+## 2026.11.29.2312
+
+- Merge direct FT232R USB and Windows COM paths into one refreshing adapter list. Select the desired connection by its row; remove backend switch buttons.
+- Place Save and connect at bottom right; remove Cancel. Leaving Config discards the draft and returning reloads saved choices.
+- Keep Save visible when the sidebar collapses. Verify adapter selection, navigation cancellation and button placement. 148 tests completed; five capture-dependent checks skipped.
+
+## 2026.11.29.2308
+
+- Verify an open FT232R through FT_GetDeviceInfo on its own handle. Windows enumeration can hide the serial/type of an already-open device; this must not trigger a false unplug.
+- Explain hidden/busy identities in Config and disconnected status.
+- Hardware check: open FT04J5EK through D2XX at 4800 and confirm its identity after the periodic-check interval. 147 unit tests completed, five local-capture tests skipped.
+
+## 2026.11.29.2306
+
+- Distinguish a missing selected FT232R identity from another FT232R being present.
+- Add a refreshing touch USB-serial chooser for direct D2XX; explicitly save replacement cable identities without switching adapters automatically.
+- Keep COM inventory and direct USB selection separate. Verify hot-plug, explicit replacement, persistence and status wording.
+
+## 2026.11.29.2302
+
+- Use finite exponential map averages: 15-second window, three-second weight half-life, fresh visits after ten seconds; retain untouched saved cells.
+- Gate steady-idle IAC samples with a five-second delay and three-second RPM/TPS stability check. Separate return-to-idle events.
+- Include paired O2 RPM/MAP and RPM/TPS maps, five-tick legends, corrected axes, gray single-sample variation, and all pending dashboard color and nominal updates.
+- Validate recent averaging, held cells, persistence, settling, event separation and Dashboard/Focused sample colors.
+
+## 2026.11.28.2225
+
+- Automatically select between the known 20-byte A058 C1500 and 23-byte A179 G2500 profiles.
+- Require three consecutive complete frames of matching length and PROM ID; preserve confirmation samples and original receipt times.
+- Reset confirmation after malformed frames, reception gaps, or USB reconnects.
+- Switch dashboard labels, history, specification, log metadata and MQTT topics together; close previous outputs first.
+- Keep the saved startup profile unchanged. Set transport auto_profile=false to use fixed-profile operation.
+- This assumes the two known applications and does not uniquely identify an ECM service number.
+
+Validation: 70 tests run; 65 passed, 5 local-capture tests skipped. Tests cover noise,
+PROM changes, gaps, mixed lengths, confirmation-frame retention, separate log replay,
+and MQTT handover in both directions. GUI smoke test switches 23/20/23 with separate logs.
+No live FT232R was connected for this release test.
+
+## 2026.11.28.2217
+
+- Add a self-contained Windows x64 EXE with Python, Tk, MQTT support, profiles, and specifications included.
+- Create safe first-run configuration automatically, with MQTT disabled and single-FT232R selection.
+- Preserve existing settings and show connection status when hardware is absent.
+- Include licensing notices and a reproducible build script. No application installer or Python install is needed.
+- The FTDI Windows USB driver remains a hardware prerequisite and is not bundled.
+
+Validation: 64 tests run; 59 passed, 5 local-capture tests skipped. Source and packaged-EXE smoke tests open the real Tk dashboard, round-trip a log,
+check bundled MQTT support, and close cleanly. The EXE is tested with Python removed
+from PATH and a fresh temporary configuration. No FT232R was connected for this
+release test, so live vehicle capture was not retested.
+
+## 2026.11.28.2211
+
+- License kj4dxk-owned original code and documentation under CC BY-SA 3.0 Unported.
+- Include full license text and repository-wide scope, preserving all third-party terms and previous grants.
+- Include licensing files in Python package distributions.
+
+Licensing and documentation update; runtime behavior unchanged.
+
+## 2026.11.28.2205
+
+- Identify the 1992 GMC G2500 Vandura, 5.7L TBI, 700R4 by vehicle specifications throughout source, profiles, and documentation.
+- Keep the G2500 profile selected and preserve decoder behavior.
+
+Validation: 62 tests run; 57 passed, 5 local-capture tests skipped.
+
+## 2026.11.28.2204
+
+- Make versioning documentation self-contained and remove references to unrelated projects.
+- Retain the YYYY.MM.DD.HHmm version format in Eastern time.
+
+Documentation-only update; decoder behavior unchanged.
+
+## 2026.11.28.2203
+
+- Identify the 1991 GMC C1500 2WD, 5.7L TBI, 700R4 by vehicle specifications throughout source, profiles, and documentation.
+- Preserve decoder behavior, provisional ECM identification, and the active G2500 profile.
+
+Validation: 62 tests run; 57 passed, 5 local-capture tests skipped.
+
+## 2026.11.28.2146
+
+- Restore the newest compatible nonempty recording at dashboard startup.
+- Display the latest 60 complete samples with their recorded time and filename.
+- Skip empty/corrupt/incompatible logs and preserve complete rows before an incomplete tail.
+- Let live data replace historical data without publishing or logging old samples.
+
+Validation: 62 tests run; 57 passed, 5 local-capture tests skipped.
+
+## 2026.11.28.2143
+
+- Implement A058 / 1227747 20-byte decoding for the provisional 1991 GMC C1500 2WD 5.7L TBI / 700R4 profile.
+- Reuse the existing conversion, snapshot, framing, logging, display and MQTT paths.
+- Preserve an explicit WinALDL 1227747 compatibility mode and document conflicts with published A058.
+- Hide unavailable sensors, keep metadata with logs, and separate C1500 MQTT discovery and close topics.
+- Keep the active 1992 GMC G2500 Vandura 5.7L TBI / 700R4 A179 configuration unchanged.
+
+Validation: 58 tests run; 53 passed, 5 local-capture tests skipped. Numeric compatibility
+checked against 1,895 frames emulated through WinALDL's original 1227747 x86 decoder.
+No capture from the 1991 GMC C1500 2WD 5.7L TBI / 700R4 is available yet. Source-only release.
+
+## 2026.11.28.2053
+
+First public source release with date-based versioning.
+
+- A179 decoding for the 1992 GMC G2500 5.7L TBI application, with the GM stream specification included for reference.
+- FT232R direct USB communication through FTDI D2XX, using the working 4800-baud sampling mode.
+- Dark dashboard with decoded sensors, individual status indicators, fault codes, history, nominal values, and reference-pulse sampling percentage.
+- Green and red circle symbols, special oxygen-sensor colors, and gray indicators for irrelevant states.
+- Automatic WinALDL-compatible logging with decoder metadata and graceful shutdown.
+- Optional Home Assistant MQTT discovery and a remote Close Program button.
+- TOML vehicle profiles; the second vehicle profile is provisional and its decoder is not implemented.
+
+Validation: 51 unit tests run; 46 passed and 5 local-capture tests skipped.
+Source-only release; no executable or driver binaries are included.

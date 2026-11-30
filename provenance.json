@@ -1,0 +1,23 @@
+{
+  "source": "WinALDL 1.10a",
+  "sha256": "55f3c8694083289aa3f5db282847a3fcc78f37994f66ff49330b5cfc6574cee7",
+  "profile": "16144288",
+  "vehicle_vin": "1GDEG25K8N7501591",
+  "expected_ecm": "16146299",
+  "mask": "$99",
+  "vehicle_validation": "77 real-log rows, 4928 matching sensor/flag comparisons; physical Python cable test pending",
+  "binary_oracle_vectors": 2663,
+  "runtime_dependencies": [],
+  "version": "0.3.0",
+  "uart_oracle_cases": 6,
+  "uart_oracle_callbacks": 96,
+  "optional_serial_dependency": "pyserial>=3.5,<4",
+  "log_sha256": "300cb6fddfe6b08ad3da371049ba0d855a79a923eda5fb7b84a8ae82fd180934",
+  "tests_passed": 29,
+  "hardware_scope": "FT232R only; COM reader unchanged",
+  "usb_serial": "FTVMY5QN",
+  "chip": "FT232R",
+  "driver_api": "D2XX via ctypes",
+  "direct_usb_hardware_test": "Passed: two real 23-byte frames, PROM ID 5861; additional CLI capture passed",
+  "real_uart_capture_sha256": "5093be9579f2d4304a12d193984e4dc82821b9c88fbba1ad8c8abbd104b2e623"
+}

@@ -1,0 +1,8 @@
+1992 GMC G2500 Vandura, 5.7L TBI L05, VIN 1GDEG25K8N7501591. 700R4 transmission (owner-confirmed). Expected ECM 16146299, not physically verified. Active.
+
+1991 GMC C1500, 2WD, 5.7L TBI. 700R4 transmission (owner-confirmed). Expected ECM 1227747 is provisional. A058 20-byte decoder implemented and tested; profile remains inactive on the G2500 installation. Installed ECM/PROM and live stream remain unverified.
+
+ECM application references:
+https://www.hivolume.info/catalogs/SPEmasterCatalog2004.pdf
+https://www.fuelinjectionconnection.com/gpage5.html
+https://winaldl.joby.se/aldldata.htm

@@ -1,0 +1,12 @@
+A179.DS source attribution
+
+Copied unchanged from:
+https://github.com/rchipka/Arduino-ALDL-160-baud/blob/master/datastreams/A179.DS
+
+Raw download:
+https://raw.githubusercontent.com/rchipka/Arduino-ALDL-160-baud/master/datastreams/A179.DS
+
+Repository: rchipka/Arduino-ALDL-160-baud
+Retrieved November 28, 2026.
+The copied specification describes the A179 GM ALDL stream; it is reference
+material, not an independently verified dump of the installed ECM/PROM.

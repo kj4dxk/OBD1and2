@@ -1,0 +1,43 @@
+A179 source audit - November 28, 2026
+Authority: research/A179.DS; upstream attribution in research/A179-SOURCE.txt.
+
+Live profile config/profiles/16146299.toml now selects data_standard=a179.
+The default DecoderConfig API retains explicit legacy WinALDL numeric behavior
+for compatibility; choose DecoderConfig(data_standard="a179") for A179 values.
+
+Corrected numeric conversions:
+- MAP and TPS ADC voltages: count*5/255.
+- Oxygen voltage: count/226; this is the filtered O2 value, not instantaneous.
+- Rescaled TPS: count/2.55.
+- Coolant: published ADC/Celsius table with linear interpolation between entries.
+  At counts beyond253, saturate at the published -40 C endpoint. This endpoint
+  handling is an implementation choice, not an additional published calibration.
+- RPM*25, idle RPM*12.5, battery/FP voltage divided by10, MPH and PROM ID unchanged.
+- TPS percentage remains a user-endpoint-derived display quantity, not the
+  native TPS ADC value. MAP kPa remains a WinALDL-derived transfer approximation;
+  A179 itself specifies MAP voltage, not an authoritative kPa transfer function.
+
+Corrected bit semantics:
+MW2 b0/b2 short reference checks; b1 AIR-related open-loop idle; b6 regular idle
+when1, first-time when0. Raw polarity is preserved, not inverted.
+MWAF1 b0 clear-flood cranking, b2 low battery, b3 cold Park-to-Drive decay done,
+b5 closed loop for open-loop-idle condition. b7 is general closed-loop status.
+MCU2IO b0/b1 AIR solenoids; b2 OF3 governor overspeed light; b6 FRTH unused;
+b5 high-gear input is active-low. Removed unrelated fan/kicker/A-C-disable labels.
+DTC bits23,25,31 are unused for A179; retained raw bits remain accessible and
+are marked reserved, not described as IAT/governor faults.
+
+Logger uses the same 88-column TSV structure and original RAW byte aliases.
+A179 flag/DTC headers are application-specific. Each new live log has a sibling
+.meta.toml containing decoding mode and TPS endpoints. Keep the sidecar with
+its log. read_winaldl_log automatically uses it; old logs without metadata keep
+legacy WinALDL numeric interpretation. Old recordings have not been rewritten.
+
+MQTT topics/unique IDs are stable; integration-supplied display names are
+corrected. Existing HA entity IDs may retain their original spelling.
+The log, MQTT and dashboard operate on the same corrected Snapshot.
+
+Limitations: installed ECM/PROM still not physically identified; shared MCU
+outputs may be unpopulated on this van; applicability gray is a display aid.
+A179 provides no spark advance, retard angle, injector pulsewidth, fuel pressure
+or cylinder misfire counters. No alternate fields have been invented.

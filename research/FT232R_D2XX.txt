@@ -1,0 +1,38 @@
+FT232R / D2XX investigation - 2026-11-28
+======================================
+
+Read-only USB identity discovery:
+USB\VID_0403&PID_6001\FTVMY5QN
+FTDI FT_GetDeviceInfoDetail: type5, serialFTVMY5QN, descriptionTTL232RG-VREG1V8.
+When WinALDL held the device open, details were hidden and type3(unknown) returned.
+After the user closed WinALDL, correct details became available.
+
+API calls used: FT_CreateDeviceInfoList, FT_GetDeviceInfoDetail, FT_OpenEx with
+FT_OPEN_BY_SERIAL_NUMBER=1, FT_SetBitMode(0,0) for normal UART, FT_SetBaudRate,
+FT_SetDataCharacteristics, FT_SetFlowControl, FT_SetDtr/FT_SetRts, FT_SetTimeouts,
+FT_SetLatencyTimer, FT_Purge, FT_GetQueueStatus, FT_Read, FT_Close.
+All calls have explicit ctypes argument/return types for pointer safety on x64.
+No COM-port path, pySerial, EEPROM programming or VCP driver removal is used.
+
+FTDI baud calculation: rate=3,000,000/divisor. Divisor limit around16,384.
+160 requires18,750 and is outside FT232R's supported UART range. The nominal
+minimum calculated from the integer endpoint is183.105 baud. This is inferred
+from FTDI's published divisor formula, not a scope measurement of this cable.
+More fundamentally, this160-bps ALDL pulse protocol is not ordinary160-baud UART.
+The implemented valid direct backend retains the WinALDL4800-baud bit4 decoder.
+No unvalidated160-baud UART or FT232R bit-bang capture mode is exposed.
+
+Official FTDI documentation:
+https://ftdichip.com/Support/Knowledgebase/an232b_05calc.htm
+https://ftdichip.com/Support/Knowledgebase/whatbaudratesareachieveabl.htm
+https://ftdichip.com/Support/Knowledgebase/ft_createdeviceinfolist.htm
+https://ftdichip.com/Support/Knowledgebase/ft_getdeviceinfodetail.htm
+https://ftdichip.com/Support/Knowledgebase/ftd2xx_h.htm
+https://ftdichip.com/Support/Knowledgebase/classicinterfacefunctions.htm
+
+ALDL pulse-format reference (Tech Edge's protocol investigation):
+https://www.techedge.com.au/vehicle/aldl160/160serial.htm
+
+Hardware probe evidence is in ftdi-hardware-probe.json and the actual .uart/.jsonl
+files under captures/. Unlike earlier reconstructed test streams, these are real
+bytes obtained through FT_Read from the connected FT232R.

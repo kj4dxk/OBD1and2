@@ -1,0 +1,8 @@
+A058.DS and 42.ads source attribution
+Retrieved November 28, 2026.
+A058.DS copied unchanged from:
+https://raw.githubusercontent.com/rchipka/Arduino-ALDL-160-baud/master/datastreams/A058.DS
+42.ads copied unchanged from:
+https://www.tunerpro.net/download/datastreams/GM/42.ads
+TunerPro author: Robert Saar; A58 / $42, 1989-1991, 20 bytes.
+See docs/1227747-Audit.md for application limitations and source disagreements.

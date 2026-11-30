@@ -1,0 +1,11 @@
+A179 spark advance check - November 28, 2026
+Source: https://raw.githubusercontent.com/rchipka/Arduino-ALDL-160-baud/master/datastreams/A179.DS
+This application specification covers the 1992 5.7L L05 G van. It describes
+unidirectional 160-baud transmission, 23 words in all listed resistor modes,
+and no modulated mode. No spark-advance or knock-retard-angle parameter is
+listed. Reference-pulse status, EST DTC42 and knock-input counts are not degrees
+of advance. This applies to the stock A179 stream; physical ECM/PROM identity
+remains unverified. No software changes made to the decoder from this research.
+Also note for a future label audit: reference-pulse check interval is 6.25 ms;
+MW2 bit6 is zero for first-time idle and one for regular idle. Shared WinALDL
+labels should not override the application-specific specification.

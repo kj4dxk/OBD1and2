@@ -1,0 +1,37 @@
+Display-only flag applicability, researched November 28, 2026
+
+Bright gray (#CCCCCC) means not applicable in that sample. Historical samples
+retain their own relevance. Original bits and log/MQTT payloads are unchanged.
+
+MW2 OL IDLE and MWAF1 CL IDLE: relevant only while RPM>0 and the ECM MW2 Idle
+bit is set. These are idle-specific labels in the author's A179 application
+notes: https://winaldl.joby.se/aldldata.htm
+Using the reported idle bit is an explicit display interpretation; the exact
+firmware latch/reset semantics have not been independently verified.
+
+TCC: an inactive bit is gray when stopped, in Park/Neutral, or engine-off.
+An asserted bit always retains its normal color so unexpected commands remain
+visible. This is an applicability aid, not a complete lockup eligibility test.
+GM TCC diagnostic description (same engine family):
+https://www.73-87chevytrucks.com/techinfo/7387CKMans/Fuel_Emissions/X8736_1987_GMC_Light_Duty_Truck_Fuel_and_Emissions_Including_Driveability.pdf
+
+A179 correction: MCU2IO bit2 is the governor overspeed light, always relevant;
+bit6 is FRTH, explicitly unused and gray. Shared WinALDL A/C-disable/kicker
+labels and the associated A/C relevance rule have been removed.
+
+O2 Rich: gray only engine-off. Open-loop rich/lean remains informative, so
+open-loop status does not itself gray it. Coolant temperature alone does not
+prove oxygen-sensor temperature. GM 5.7L operation reference:
+https://charm.li/GMC/1994/K%201500%20Truck%204WD%20V8-350%205.7L%20VIN%20K%20TBI/Repair%20and%20Diagnosis/Powertrain%20Management/Fuel%20Delivery%20and%20Air%20Induction/Description%20and%20Operation/
+
+General closed-loop, idle input, low battery, diagnostic modes and fault codes
+remain visible. Other ambiguous/shared labels have no applicability guesses.
+Nominal circles remain reference conditions, not sample-specific states.
+
+DRP 60S: set-sample count / received-sample count over the preceding 60 seconds.
+Startup uses available samples until a full minute is collected. Every historical
+column stores the percentage calculated at that time. Not ignition firing rate
+or a missed-spark percentage. Nominal46.7-100% is the observed full-window range
+in 20261128_200510_LOG.txt, excluding shutdown samples from elapsed518 seconds.
+It is an empirical reference, not a diagnostic limit. Raw logs preserve the bits
+and sample times needed to reconstruct this metric; WinALDL log schema unchanged.

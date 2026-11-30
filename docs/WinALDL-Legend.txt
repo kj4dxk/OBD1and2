@@ -1,0 +1,297 @@
+WinALDL 1.10a - Tab and Sample-Name Legend
+1992 GMC G2500 5.7L L05 TBI - WinALDL profile 16144288
+===============================================================
+
+ORDER AND SOURCES
+RAW Data and Sensor Data lists follow the profile-specific string tables in the
+decompiled executable, in their original row order. Numbers in brackets are
+zero-based ALDL payload byte offsets for RAW Data, not trouble-code numbers.
+Flag/error lists below follow the source table/log-column order, bit 0 through 7;
+that is not a claim about the geometric placement of checkboxes in the GUI.
+Field labels are exact; expansions are explanations, not recovered C++ symbol names.
+Where the code does not spell out an acronym, that uncertainty is noted.
+Tab order: FAQ / Help, RAW Data, Flag Data, Sensor Data, Error codes, BLM, INT, O2, Spark Counts.
+
+FAQ / HELP
+----------
+FAQ = Frequently Asked Questions. Connection, frame indicator and logging help.
+ALDL = Assembly Line Diagnostic Link. ECM = Electronic Control Module.
+Green package indicator = received length matches the selected profile.
+Red package indicator = wrong received length; RAW Data can still show that input.
+
+RAW DATA - SOURCE ROW ORDER
+---------------------------
+[00] MW2              = Mode Word 2
+     Packed operating-status bits; see Flag Data.
+[01] PROMIDA          = Programmable Read-Only Memory Identification, byte A
+     High byte of the calibration/PROM ID in this decoder.
+[02] PROMIDB          = Programmable Read-Only Memory Identification, byte B
+     Low byte; combined ID = PROMIDA * 256 + PROMIDB. Not the VIN.
+[03] IAC              = Idle Air Control
+     IAC valve position in commanded steps/counts, not a measured airflow.
+[04] CT               = Coolant Temperature
+     Raw coolant-sensor count; requires the extracted nonlinear conversion.
+[05] MPH              = Miles Per Hour
+     Raw vehicle-speed value in miles per hour.
+[06] MAP              = Manifold Absolute Pressure
+     Raw MAP sensor count; converted to voltage and absolute pressure in kPa.
+[07] RPM              = Revolutions Per Minute
+     Raw engine-speed count; multiply by 25 for engine RPM.
+[08] TPS              = Throttle Position Sensor
+     Raw throttle-position voltage count; converted to volts and calibrated percent.
+[09] INT              = Integrator
+     Short-term closed-loop fuel correction; 128 is nominal neutral.
+[10] O2               = Oxygen
+     Raw exhaust oxygen-sensor signal; converted to volts.
+[11] MALFFLG1         = Malfunction Flag 1
+     First packed diagnostic-code/status byte.
+[12] MALFFLG2         = Malfunction Flag 2
+     Second packed diagnostic-code/status byte.
+[13] MALFFLG3         = Malfunction Flag 3
+     Third packed diagnostic-code/status byte.
+[14] MWAF1            = Mode Word, Air/Fuel 1
+     Packed fuel-control/status flags; conventional expansion of the source mnemonic.
+[15] VOLT             = Voltage
+     Raw battery/system-voltage count; multiply by 0.1 for volts.
+[16] MCU2IO           = Microcontroller Unit Input/Output status
+     Packed digital I/O states. The exact meaning of the numeral 2 is not expanded in the recovered code.
+[17] KNOCK_CNT        = Knock Count
+     ECM knock-event counter; CNT means count/counter.
+[18] BLM              = Block Learn Multiplier
+     Learned/long-term fuel correction; 128 is nominal neutral.
+[19] O2_CNT           = Oxygen Sensor Count
+     Rich/lean transition or oxygen cross-count counter; not oxygen voltage.
+[20] SWITCH_VOLTAGE   = Switch Voltage
+     Shared profile field; fuel-pump switch voltage for the documented van application.
+[21] IDLE_RPM         = Idle Revolutions Per Minute
+     ECM idle-speed value/target; raw count multiplied by 12.5, separate from measured RPM.
+[22] SCALED_TPS       = Scaled Throttle Position Sensor
+     ECM-scaled throttle value; count * 100 / 256 gives percent in WinALDL.
+
+FLAG DATA - SOURCE TABLE / LOG ORDER
+-----------------------------------
+Each group is one byte containing eight independent bits. A set bit means the
+flag is asserted; labels starting with No/Not retain that negative meaning.
+Slashes in a label denote alternatives used by different engine/calibration
+applications, not simultaneous conditions. See van-specific notes below.
+
+MW2 - Mode Word 2
+  bit 0 (0x01): Vss Pulse Occured
+  bit 1 (0x02): ESC 43B Ready for PE / OL Idle Flag
+  bit 2 (0x04): DRP Occured
+  bit 3 (0x08): Factory Test Mode (3.9k Ohms
+  bit 4 (0x10): Diagnostic Mode (0 Ohms)
+  bit 5 (0x20): ALDL Mode (10k Ohms)
+  bit 6 (0x40): 1st time Idle Flag / High Bat Voltage
+  bit 7 (0x80): Idle Flag
+
+MWAF1 - Mode Word, Air/Fuel 1
+  bit 0 (0x01): Clear Flood Flag / Not Closed Loop
+  bit 1 (0x02): BLM Enable Flag
+  bit 2 (0x04): Low Battery (IAC Inhibited)
+  bit 3 (0x08): 4-3 Downshift for TCC unlock / AF Cold Park
+  bit 4 (0x10): Asynchronous Fuel Flag
+  bit 5 (0x20): Old High Gear Flag / CL Idle
+  bit 6 (0x40): Rich Flag
+  bit 7 (0x80): Closed Loop Flag
+
+MCU2IO - Microcontroller Unit Input/Output status
+  bit 0 (0x01): AIR Switch / Fan #1 / Idle Kicker Light
+  bit 1 (0x02): AIR Divert / Fan #2
+  bit 2 (0x04): A/C Disabled
+  bit 3 (0x08): TCC Locked
+  bit 4 (0x10): Park/Neutral
+  bit 5 (0x20): No High Gear
+  bit 6 (0x40): Idle Kicker Switch / Heated Windshield
+  bit 7 (0x80): No A/C Requested
+
+Flag acronym expansions:
+  VSS   = Vehicle Speed Sensor.
+  ESC   = Electronic Spark Control (knock-related control).
+  PE    = Power Enrichment.
+  OL    = Open Loop; fuel control is not using normal oxygen-feedback regulation.
+  CL    = Closed Loop; oxygen feedback participates in fuel regulation.
+  DRP   = Distributor Reference Pulse (reference-event flag in this context).
+  AF    = Air/Fuel; the full AF Cold Park state is not explained in the binary.
+  TCC   = Torque Converter Clutch.
+  AIR   = Air Injection Reaction; secondary air-injection/emissions system.
+  A/C   = Air Conditioning.
+  I/O   = Input/Output.
+  IAC   = Idle Air Control.
+  BLM   = Block Learn Multiplier.
+  k     = kilo; e.g. 10k Ohms = 10,000 ohms.
+
+Van-specific application notes from the WinALDL supported-ECM table:
+  MW2 bit 1   -> OL Idle Flag.
+  MW2 bit 6   -> 1st time Idle Flag.
+  MWAF1 bit 5 -> CL Idle.
+  MWAF1 bit 3 -> AF Cold Park.
+  SWITCH_VOLTAGE -> FP Switch Voltage (Fuel Pump).
+  MWAF1 bit 7 -> Closed Loop Flag; directly confirmed by the decoder.
+Other slash-separated labels remain application-dependent; no extra resolution
+is inferred simply from the presence of a label in the shared software.
+
+SENSOR DATA - SOURCE ROW ORDER
+------------------------------
+01. PROMID                  = Programmable Read-Only Memory Identification
+    Combined calibration/PROM identification number.
+02. IAC                     = Idle Air Control
+    Commanded IAC steps/counts.
+03. Coolant Temp            = Coolant Temperature
+    Converted coolant temperature; degrees F in your supplied log, degrees C in Metric mode.
+04. SPEED                   = Vehicle Speed
+    MPH in US mode, km/h in Metric mode.
+05. MAP                     = Manifold Absolute Pressure
+    Converted absolute manifold pressure in kPa (kilopascals).
+06. RPM                     = Revolutions Per Minute
+    Actual engine speed, decoded as RAW:RPM * 25.
+07. TPS                     = Throttle Position Sensor
+    Throttle opening percentage using the configured voltage endpoints.
+08. INT                     = Integrator
+    Short-term fuel-correction value; nominal neutral 128.
+09. O2                      = Oxygen Sensor
+    Oxygen-sensor voltage.
+10. Battery Voltage         = Battery/System Voltage
+    ECM-reported electrical supply voltage.
+11. Knock counter           = Knock Event Counter
+    ECM-reported count of detected knock events.
+12. BLM                     = Block Learn Multiplier
+    Learned/long-term fuel-correction value; nominal neutral 128.
+13. rich / lean counter     = Rich-to-Lean / Lean-to-Rich Transition Counter
+    Oxygen-sensor cross-count value, corresponding to RAW:O2_CNT.
+14. FP / PS Switch Voltage  = Fuel Pump / Power Steering Switch Voltage
+    Shared label for different applications; this van is documented as FP, fuel pump.
+15. Idle RPM                = Idle Revolutions Per Minute
+    ECM idle-speed value/target, separate from current engine RPM.
+16. Scaled TPS              = Scaled Throttle Position Sensor
+    ECM-scaled throttle percentage, separate from calibrated TPS voltage percent.
+
+Sensor Data display controls:
+  Latest = most recent valid decoded frame.
+  Max    = largest recorded value since reset/clear.
+  Min    = smallest recorded value since reset/clear.
+  US     = US customary display units (Fahrenheit and miles/hour here).
+  Metric = Celsius and kilometres/hour for those same readings.
+
+ERROR CODES - SOURCE TABLE / LOG ORDER
+-------------------------------------
+MALFFLG = Malfunction Flag. Each listed code corresponds to one set bit.
+Names below preserve the shared profile table, including Not Used entries.
+A code label is not proof that the named part is faulty or fitted to this van.
+
+MALFFLG1
+  bit 0: 24  VSS (Vehicle Speed Sensor)
+  bit 1: 23  IAT / MAT low (Air Temperature)
+  bit 2: 22  TPS low (Throttle Position Sensor)
+  bit 3: 21  TPS high (Throttle Position Sensor)
+  bit 4: 15  CT low (Coolant Temperature)
+  bit 5: 14  CT high (Coolant Temperature)
+  bit 6: 13  Oxygen sensor
+  bit 7: 12  Engine not running
+
+MALFFLG2
+  bit 0: 42  EST (Electronic Spark Timing)
+  bit 1: 41  Not Used
+  bit 2: 35  Not Used
+  bit 3: 34  MAP low (Manifold Air Pressure)
+  bit 4: 33  MAP high (Manifold Air Pressure)
+  bit 5: 32  EGR (Exhaust Gas Recirculation)
+  bit 6: 31  Governor Fail
+  bit 7: 25  IAT / MAT high (Air Temperature)
+
+MALFFLG3
+  bit 0: 55  ADU error
+  bit 1: 54  Fuel Pump Relay Faliure
+  bit 2: 53  Not Used
+  bit 3: 52  CAL Pack missing
+  bit 4: 51  PROM error
+  bit 5: 45  O2 rich (Oxygen sensor)
+  bit 6: 44  O2 lean (Oxygen sensor)
+  bit 7: 43  Knock ESC
+
+Additional error-code acronym expansions:
+  IAT      = Intake Air Temperature.
+  MAT      = Manifold Air Temperature.
+  EST      = Electronic Spark Timing.
+  EGR      = Exhaust Gas Recirculation.
+  PROM     = Programmable Read-Only Memory.
+  CAL Pack = Calibration Pack (CALPAK).
+  ADU      = likely Analog-to-Digital Unit; the exact expansion is not given
+             in the recovered program. The label alone should not be expanded
+             into a more specific diagnosis.
+  CT, TPS, MAP, VSS, ESC and O2 are expanded in the earlier lists.
+
+BLM TAB
+-------
+BLM = Block Learn Multiplier.
+This is the learned/long-term fuel correction. WinALDL bins samples into a grid
+by engine RPM and manifold pressure (MAP). A value of 128 is nominally neutral;
+greater than 128 adds fuel, less than 128 removes fuel relative to the base
+calculation. BLM is a correction value, not a measured air/fuel ratio.
+For example, 140 / 128 = about 1.094, a roughly +9.4% multiplier.
+WinALDL accumulates BLM/INT table data only under its qualifying conditions:
+closed loop and calibrated TPS percentage below 70 for this profile.
+
+INT TAB
+-------
+INT = Integrator.
+This is the short-term fuel-correction value driven by oxygen-sensor feedback.
+Nominal neutral is 128; above/below 128 generally adds/removes fuel. It changes
+more quickly than BLM. This is an older GM count-based representation of fuel
+trim, not a percentage displayed directly.
+
+O2 TAB
+------
+O2 = Oxygen (exhaust oxygen sensor).
+This grid bins oxygen-sensor voltage by RPM and MAP. It is a voltage table,
+not the O2 cross-count table and not a calibrated wideband air/fuel-ratio gauge.
+WinALDL can populate the O2 table without waiting for the BLM/INT qualifying state.
+
+TABLE AXES AND STATISTICAL MODES - SOURCE SELECTOR ORDER
+------------------------------------------------------
+  RPM = Revolutions Per Minute; engine-speed axis.
+  MAP = Manifold Absolute Pressure; pressure axis in kPa for this profile.
+  Narrow = accepts samples close to the selected RPM/MAP axis values.
+  Wide   = includes samples without the Narrow proximity filter.
+  Avg    = Average.
+  #      = Number of samples.
+  Std. Dev. = Standard Deviation; spread/variability of the samples.
+
+  01. Narrow Latest          = latest accepted narrow sample in each cell.
+  02. Narrow Avg             = average of accepted narrow samples.
+  03. Narrow # Sapmles       = count of accepted narrow samples; source typo.
+  04. Narrow Avg 10          = average of the latest ten narrow samples.
+  05. Narrow Std. Dev. 10    = standard deviation of the latest ten narrow samples.
+  06. Wide Latest            = latest wide sample in each cell.
+  07. Wide Avg               = average of wide samples.
+  08. Wide # Samples         = number of wide samples.
+  09. Wide Avg 10            = average of the latest ten wide samples.
+  10. Wide Std. Dev. 10      = standard deviation of the latest ten wide samples.
+  11. Narrow Correction 10   = derived correction factor from Narrow Avg 10.
+  12. Wide Correction 10     = derived correction factor from Wide Avg 10.
+The last two are additional INT/BLM saved-table outputs. These names describe
+software statistics, not separate ECM sensors.
+
+SPARK COUNTS TAB
+---------------
+Spark Counts = knock-event counts grouped by RPM and MAP operating region.
+This is not a spark-advance-angle display. The knock counter and the operating
+grid are used to show where knock detections accumulate.
+CNT = Count/Counter; RPM and MAP have the same meanings as above.
+
+SOURCE REFERENCES / VERIFICATION
+--------------------------------
+WinALDL 1.10a executable, profile index 13 (16144288).
+RAW labels: pointer table at 0x00456A20, 23 entries.
+Sensor labels: pointer table at 0x004573C8, 16 entries.
+Flag and error labels: research/extracted-tables.json in g2500-core.
+Bit serialization: function 0x004195C0, bit 0 through bit 7.
+Sensor conversions and table conditions: function 0x00416440.
+Statistical selector names: function 0x0041B8A0 and embedded strings.
+Author manual: C:\Program Files (x86)\WinALDL
+eadme.txt.
+Author supported applications: https://winaldl.joby.se/aldldata.htm
+Author screen explanations: https://winaldl.joby.se/aldlscreen.htm
+
+Your 20261128_184147_LOG.txt independently confirms the RAW and SENSOR column
+order and the displayed flag/error names for the selected profile.

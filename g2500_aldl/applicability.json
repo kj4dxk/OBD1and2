@@ -1,0 +1,1077 @@
+{
+  "source": "https://winaldl.joby.se/aldldata.htm",
+  "applications": [
+    {
+      "year": "1986",
+      "engine": "4.3L",
+      "description": "4.3L TBI CPC - (LB4) - (Z) - 86, 87 CARS - A030",
+      "index": 0
+    },
+    {
+      "year": "1987",
+      "engine": "4.3L",
+      "description": "4.3L TBI CPC - (LB4) - (Z) - 86, 87 CARS - A030",
+      "index": 0
+    },
+    {
+      "year": "1986",
+      "engine": "4.3L",
+      "description": "4.3L TBI - (LB4) - (Z) - 86,87,88 TRUCKS - A033",
+      "index": 0
+    },
+    {
+      "year": "1987",
+      "engine": "4.3L",
+      "description": "4.3L TBI - (LB4) - (Z) - 86,87,88 TRUCKS - A033",
+      "index": 0
+    },
+    {
+      "year": "1988",
+      "engine": "4.3L",
+      "description": "4.3L TBI - (LB4) - (Z) - 86,87,88 TRUCKS - A033",
+      "index": 0
+    },
+    {
+      "year": "1987",
+      "engine": "5.0L",
+      "description": "5.0L TBI - (L03) - (H) - 87,88 TRUCKS - A033",
+      "index": 0
+    },
+    {
+      "year": "1988",
+      "engine": "5.0L",
+      "description": "5.0L TBI - (L03) - (H) - 87,88 TRUCKS - A033",
+      "index": 0
+    },
+    {
+      "year": "1987",
+      "engine": "5.7L",
+      "description": "5.7L TBI - (L05) - (K) - 87,88 TRUCKS - A033",
+      "index": 0
+    },
+    {
+      "year": "1988",
+      "engine": "5.7L",
+      "description": "5.7L TBI - (L05) - (K) - 87,88 TRUCKS - A033",
+      "index": 0
+    },
+    {
+      "year": "1986",
+      "engine": "2.8L",
+      "description": "2.8L TBI CPC - (LL2) - (R) - 86,87 TRUCKS - A035",
+      "index": 0
+    },
+    {
+      "year": "1987",
+      "engine": "2.8L",
+      "description": "2.8L TBI CPC - (LL2) - (R) - 86,87 TRUCKS - A035",
+      "index": 0
+    },
+    {
+      "year": "1988",
+      "engine": "2.8L",
+      "description": "2.8L TBI (LL2) (VIN=R) 88,89,90,91 TRUCKS - A040",
+      "index": 0
+    },
+    {
+      "year": "1989",
+      "engine": "2.8L",
+      "description": "2.8L TBI (LL2) (VIN=R) 88,89,90,91 TRUCKS - A040",
+      "index": 0
+    },
+    {
+      "year": "1990",
+      "engine": "2.8L",
+      "description": "2.8L TBI (LL2) (VIN=R) 88,89,90,91 TRUCKS - A040",
+      "index": 0
+    },
+    {
+      "year": "1991",
+      "engine": "2.8L",
+      "description": "2.8L TBI (LL2) (VIN=R) 88,89,90,91 TRUCKS - A040",
+      "index": 0
+    },
+    {
+      "year": "1989",
+      "engine": "3.1L",
+      "description": "3.1L TBI (LG6) (VIN=D) 89 TRUCKS - A040",
+      "index": 0
+    },
+    {
+      "year": "1992",
+      "engine": "2.8L",
+      "description": "2.8L TBI (LL2) (VIN=R) 92 S TRUCK - A040",
+      "index": 0
+    },
+    {
+      "year": "1993",
+      "engine": "2.8L",
+      "description": "2.8L TBI (LL2) (VIN=R) 93 S TRUCK - A040",
+      "index": 0
+    },
+    {
+      "year": "1989",
+      "engine": "4.3L",
+      "description": "4.3L TBI (LB4) (VIN=Z) 89 TRUCKS - A058",
+      "index": 0
+    },
+    {
+      "year": "1990",
+      "engine": "4.3L",
+      "description": "4.3L TBI (LB4) (VIN=Z) 90 91 S/T TRUCKS w/auto TRANS - A058",
+      "index": 0
+    },
+    {
+      "year": "1991",
+      "engine": "4.3L",
+      "description": "4.3L TBI (LB4) (VIN=Z) 90 91 S/T TRUCKS w/auto TRANS - A058",
+      "index": 0
+    },
+    {
+      "year": "1990",
+      "engine": "4.3L",
+      "description": "4.3L TBI (LB4) (VIN=Z) 90 C/K/G/M/L/R/V TRUCKS - A058",
+      "index": 0
+    },
+    {
+      "year": "1990",
+      "engine": "4.3L",
+      "description": "4.3L TBI (LU2) (VIN=B) 90 TRUCKS - A058",
+      "index": 0
+    },
+    {
+      "year": "1989",
+      "engine": "5.0L",
+      "description": "5.0L TBI (L03) (VIN=H) 89, 90 TRUCKS - A058",
+      "index": 0
+    },
+    {
+      "year": "1990",
+      "engine": "5.0L",
+      "description": "5.0L TBI (L03) (VIN=H) 89, 90 TRUCKS - A058",
+      "index": 0
+    },
+    {
+      "year": "1989",
+      "engine": "5.7L",
+      "description": "5.7L TBI (L05) (VIN=K) 89 TRUCKS - A058",
+      "index": 0
+    },
+    {
+      "year": "1990",
+      "engine": "5.7L",
+      "description": "5.7L TBI (L05) (VIN=K) 90 TRUCKS LIGHT DUTY EMISSIONS - A058",
+      "index": 0
+    },
+    {
+      "year": "1989",
+      "engine": "6.0L",
+      "description": "6.0L TBI (LS0) (VIN=P) 89 TRUCKS - A058",
+      "index": 0
+    },
+    {
+      "year": "1989",
+      "engine": "7.4L",
+      "description": "7.4L TBI (L19) (VIN=N) 89 TRUCKS - A058",
+      "index": 0
+    },
+    {
+      "year": "1990",
+      "engine": "7.4L",
+      "description": "7.4L TBI (L19) (VIN=N) 90 TRUCKS LIGHT DUTY E// NS - A058",
+      "index": 0
+    },
+    {
+      "year": "1991",
+      "engine": "7.4L",
+      "description": "7.4L TBI (L19) (VIN=N) 91 TRUCKS LIGHT DUTY EMISSIONS - A058",
+      "index": 0
+    },
+    {
+      "year": "1988",
+      "engine": "4.3L",
+      "description": "4.3L TBI - (LB4) - (Z) - 88 CARS - A068",
+      "index": 0
+    },
+    {
+      "year": "1989",
+      "engine": "4.3L",
+      "description": "4.3L TBI - (LB4) - (Z) - 89,90 CARS - A084",
+      "index": 0
+    },
+    {
+      "year": "1990",
+      "engine": "4.3L",
+      "description": "4.3L TBI - (LB4) - (Z) - 89,90 CARS - A084",
+      "index": 0
+    },
+    {
+      "year": "1988",
+      "engine": "5.0L",
+      "description": "1988 5.0 V8 TBI LO3 - A041 / A83 / A090",
+      "index": 2
+    },
+    {
+      "year": "1989",
+      "engine": "5.0L",
+      "description": "1989-92 5.0 V8 TBI 'E' L03 ('F' body) - A041 / A83 / A090",
+      "index": 2
+    },
+    {
+      "year": "1990",
+      "engine": "5.0L",
+      "description": "1989-92 5.0 V8 TBI 'E' L03 ('F' body) - A041 / A83 / A090",
+      "index": 2
+    },
+    {
+      "year": "1991",
+      "engine": "5.0L",
+      "description": "1989-92 5.0 V8 TBI 'E' L03 ('F' body) - A041 / A83 / A090",
+      "index": 2
+    },
+    {
+      "year": "1992",
+      "engine": "5.0L",
+      "description": "1989-92 5.0 V8 TBI 'E' L03 ('F' body) - A041 / A83 / A090",
+      "index": 2
+    },
+    {
+      "year": "1989",
+      "engine": "5.0L",
+      "description": "1989-90 5.0 V8 TBI 'E' L03 ('B' body) - A041 / A83 / A090",
+      "index": 2
+    },
+    {
+      "year": "1990",
+      "engine": "5.0L",
+      "description": "1989-90 5.0 V8 TBI 'E' L03 ('B' body) - A041 / A83 / A090",
+      "index": 2
+    },
+    {
+      "year": "1989",
+      "engine": "5.7L",
+      "description": "1989-90 5.7 V8 TBI '7' L05 ('B' body) - A041 / A83 / A090",
+      "index": 2
+    },
+    {
+      "year": "1990",
+      "engine": "5.7L",
+      "description": "1989-90 5.7 V8 TBI '7' L05 ('B' body) - A041 / A83 / A090",
+      "index": 2
+    },
+    {
+      "year": "1982",
+      "engine": "5.0L",
+      "description": "1982 5.0 V8 CFI '7' LU5 - A001 / A062",
+      "index": 3
+    },
+    {
+      "year": "1982",
+      "engine": "5.7L",
+      "description": "1982 5.7 V8 CFI '8' L83 - A001 / A062",
+      "index": 3
+    },
+    {
+      "year": "1982",
+      "engine": "1.8L",
+      "description": "1982-86 1.8 L4 TBI 'O' LH8 - A001 / A062",
+      "index": 3
+    },
+    {
+      "year": "1983",
+      "engine": "1.8L",
+      "description": "1982-86 1.8 L4 TBI 'O' LH8 - A001 / A062",
+      "index": 3
+    },
+    {
+      "year": "1984",
+      "engine": "1.8L",
+      "description": "1982-86 1.8 L4 TBI 'O' LH8 - A001 / A062",
+      "index": 3
+    },
+    {
+      "year": "1985",
+      "engine": "1.8L",
+      "description": "1982-86 1.8 L4 TBI 'O' LH8 - A001 / A062",
+      "index": 3
+    },
+    {
+      "year": "1986",
+      "engine": "1.8L",
+      "description": "1982-86 1.8 L4 TBI 'O' LH8 - A001 / A062",
+      "index": 3
+    },
+    {
+      "year": "1982",
+      "engine": "2.5L",
+      "description": "1982-86 2.5 L4 TBI 'R' LR8 - A001 / A062",
+      "index": 3
+    },
+    {
+      "year": "1983",
+      "engine": "2.5L",
+      "description": "1982-86 2.5 L4 TBI 'R' LR8 - A001 / A062",
+      "index": 3
+    },
+    {
+      "year": "1984",
+      "engine": "2.5L",
+      "description": "1982-86 2.5 L4 TBI 'R' LR8 - A001 / A062",
+      "index": 3
+    },
+    {
+      "year": "1985",
+      "engine": "2.5L",
+      "description": "1982-86 2.5 L4 TBI 'R' LR8 - A001 / A062",
+      "index": 3
+    },
+    {
+      "year": "1986",
+      "engine": "2.5L",
+      "description": "1982-86 2.5 L4 TBI 'R' LR8 - A001 / A062",
+      "index": 3
+    },
+    {
+      "year": "1982",
+      "engine": "2.5L",
+      "description": "1982-86 2.5 L4 TBI 'U' L68 - A001 / A062",
+      "index": 3
+    },
+    {
+      "year": "1983",
+      "engine": "2.5L",
+      "description": "1982-86 2.5 L4 TBI 'U' L68 - A001 / A062",
+      "index": 3
+    },
+    {
+      "year": "1984",
+      "engine": "2.5L",
+      "description": "1982-86 2.5 L4 TBI 'U' L68 - A001 / A062",
+      "index": 3
+    },
+    {
+      "year": "1985",
+      "engine": "2.5L",
+      "description": "1982-86 2.5 L4 TBI 'U' L68 - A001 / A062",
+      "index": 3
+    },
+    {
+      "year": "1986",
+      "engine": "2.5L",
+      "description": "1982-86 2.5 L4 TBI 'U' L68 - A001 / A062",
+      "index": 3
+    },
+    {
+      "year": "1982",
+      "engine": "2.5L",
+      "description": "1982-86 2.5 L4 TBI '2' LQ9 - A001 / A062",
+      "index": 3
+    },
+    {
+      "year": "1983",
+      "engine": "2.5L",
+      "description": "1982-86 2.5 L4 TBI '2' LQ9 - A001 / A062",
+      "index": 3
+    },
+    {
+      "year": "1984",
+      "engine": "2.5L",
+      "description": "1982-86 2.5 L4 TBI '2' LQ9 - A001 / A062",
+      "index": 3
+    },
+    {
+      "year": "1985",
+      "engine": "2.5L",
+      "description": "1982-86 2.5 L4 TBI '2' LQ9 - A001 / A062",
+      "index": 3
+    },
+    {
+      "year": "1986",
+      "engine": "2.5L",
+      "description": "1982-86 2.5 L4 TBI '2' LQ9 - A001 / A062",
+      "index": 3
+    },
+    {
+      "year": "1985",
+      "engine": "2.5L",
+      "description": "1985-86 2.5 L4 TBI 'E' LN8 - A001 / A062",
+      "index": 3
+    },
+    {
+      "year": "1986",
+      "engine": "2.5L",
+      "description": "1985-86 2.5 L4 TBI 'E' LN8 - A001 / A062",
+      "index": 3
+    },
+    {
+      "year": "1983",
+      "engine": "5.0L",
+      "description": "1983 5.0 V8 CFI 'S' LU5 - A001 / A062",
+      "index": 3
+    },
+    {
+      "year": "1985",
+      "engine": "4.3L",
+      "description": "1985 4.3 V6 TBI 'Z' LB4 - A063",
+      "index": 12
+    },
+    {
+      "year": "1985",
+      "engine": "5.0L",
+      "description": "1985 5.0 V8 CFI '5' LB9 - A063",
+      "index": 12
+    },
+    {
+      "year": "1983",
+      "engine": "5.7L",
+      "description": "1983-85 5.7 V8 CFI '8' L83 - A063",
+      "index": 12
+    },
+    {
+      "year": "1984",
+      "engine": "5.7L",
+      "description": "1983-85 5.7 V8 CFI '8' L83 - A063",
+      "index": 12
+    },
+    {
+      "year": "1985",
+      "engine": "5.7L",
+      "description": "1983-85 5.7 V8 CFI '8' L83 - A063",
+      "index": 12
+    },
+    {
+      "year": "1990",
+      "engine": "4.3L",
+      "description": "4.3L TBI (LB4) (VIN=Z) 90 C/K TRUCK - A104 16144288",
+      "index": 13
+    },
+    {
+      "year": "1991",
+      "engine": "4.3L",
+      "description": "4.3L TBI (LB4) (VIN=Z) 91 S/T TRUCK W/MANUAL TRANSMISSION - A104 16144288",
+      "index": 13
+    },
+    {
+      "year": "1991",
+      "engine": "4.3L",
+      "description": "4.3L TBI (LB4) (VIN=Z) 91 C,K,G,M,L TRUCK W/MANUAL TRANSMIS - A104 16144288",
+      "index": 13
+    },
+    {
+      "year": "1990",
+      "engine": "4.3L",
+      "description": "4.3L TBI (LB4) (VIN=Z) 90 M/L/G - A104 16144288",
+      "index": 13
+    },
+    {
+      "year": "1990",
+      "engine": "4.3L",
+      "description": "4.3L TBI (LB4) (VIN=Z) 90 S/T TRUCK W/MANUAL TRANSMISSION - A104 16144288",
+      "index": 13
+    },
+    {
+      "year": "1992",
+      "engine": "4.3L",
+      "description": "4.3L TBI (LB4) (VIN=Z) 92 C,K,S,T,M,L,G TRUCK - A104 16144288",
+      "index": 13
+    },
+    {
+      "year": "1993",
+      "engine": "4.3L",
+      "description": "4.3L TBI (LB4) (VIN=Z) 93 C,K TRUCK - A104 16144288",
+      "index": 13
+    },
+    {
+      "year": "1991",
+      "engine": "3.1L",
+      "description": "3.1L TBI (LG6) (VIN=D) 91 U VAN - A136",
+      "index": 13
+    },
+    {
+      "year": "1992",
+      "engine": "3.1L",
+      "description": "3.1L TBI (LG6) (VIN=D) 92 U VAN - A136",
+      "index": 13
+    },
+    {
+      "year": "1993",
+      "engine": "3.1L",
+      "description": "3.1L TBI (LG6) (VIN=D) 93 U VAN - A136",
+      "index": 13
+    },
+    {
+      "year": "1994",
+      "engine": "3.1L",
+      "description": "3.1L TBI (LG6) (VIN=D) 94 1,2,3U VAN - A136",
+      "index": 13
+    },
+    {
+      "year": "1995",
+      "engine": "3.1L",
+      "description": "3.1L TBI (LG6) (VIN=D) 95 1,2,3U VAN - A136",
+      "index": 13
+    },
+    {
+      "year": "1991",
+      "engine": "6.0L",
+      "description": "6.0L TBI (LS0) (VIN=P) 91 - A137",
+      "index": 13
+    },
+    {
+      "year": "1991",
+      "engine": "7.0L",
+      "description": "7.0L TBI (LR0) (VIN=M) 91 - A137",
+      "index": 13
+    },
+    {
+      "year": "1992",
+      "engine": "6.0L",
+      "description": "6.0L TBI (LS0) (VIN=P) 92 GMT530 TRUCK - A137",
+      "index": 13
+    },
+    {
+      "year": "1992",
+      "engine": "7.0L",
+      "description": "7.0L TBI (LR0) (VIN=M) 92 GMT530 TRUCK - A137",
+      "index": 13
+    },
+    {
+      "year": "1993",
+      "engine": "6.0L",
+      "description": "6.0L TBI (LS0) (VIN=P) 93 GMT530 TRUCK - A137",
+      "index": 13
+    },
+    {
+      "year": "1993",
+      "engine": "7.0L",
+      "description": "7.0L TBI (LR0) (VIN=M) 93 GMT530 TRUCK - A137",
+      "index": 13
+    },
+    {
+      "year": "1994",
+      "engine": "6.0L",
+      "description": "6.0L TBI (LS0) (VIN=P) 94 GMT530 TRUCK - A137",
+      "index": 13
+    },
+    {
+      "year": "1994",
+      "engine": "7.0L",
+      "description": "7.0L TBI (LR0) (VIN=M) 94 GMT530 TRUCK - A137",
+      "index": 13
+    },
+    {
+      "year": "1995",
+      "engine": "6.0L",
+      "description": "6.0L TBI (LS0) (VIN=P) 95 GMT530 TRUCK - A137",
+      "index": 13
+    },
+    {
+      "year": "1995",
+      "engine": "7.0L",
+      "description": "7.0L TBI (LR0) (VIN=M) 95 GMT530 TRUCK - A137",
+      "index": 13
+    },
+    {
+      "year": "1992",
+      "engine": "5.0L",
+      "description": "5.0L TBI L03 VIN=H 92 C,K,G - A179 / A195",
+      "index": 13
+    },
+    {
+      "year": "1992",
+      "engine": "5.7L",
+      "description": "5.7L TBI L05 VIN=K 92 C,K,G,R,V - A179 / A195",
+      "index": 13
+    },
+    {
+      "year": "1993",
+      "engine": "5.0L",
+      "description": "5.0L TBI L03 VIN=H 93 C,K - A179 / A195",
+      "index": 13
+    },
+    {
+      "year": "1993",
+      "engine": "5.7L",
+      "description": "5.7L TBI L05 VIN=K 93 C,K,P - A179 / A195",
+      "index": 13
+    },
+    {
+      "year": "1994",
+      "engine": "5.0L",
+      "description": "5.0L TBI L03 VIN=H 94 C,K - A179 / A195",
+      "index": 13
+    },
+    {
+      "year": "1994",
+      "engine": "5.7L",
+      "description": "5.7L TBI L05 VIN=K 94 C,K,P - A179 / A195",
+      "index": 13
+    },
+    {
+      "year": "1995",
+      "engine": "5.0L",
+      "description": "5.0L TBI L03 VIN=H 95 C,K - A179 / A195",
+      "index": 13
+    },
+    {
+      "year": "1995",
+      "engine": "5.7L",
+      "description": "5.7L TBI L05 VIN=K 95 C,K,P - A179 / A195",
+      "index": 13
+    },
+    {
+      "year": "1992",
+      "engine": "5.7L",
+      "description": "5.7L TBI L05 VIN=K 92 CNG COMPRESSED NATURAL GAS G VAN & C/K TRUCK - A179 / A195",
+      "index": 13
+    },
+    {
+      "year": "1986",
+      "engine": "2.8L",
+      "description": "1986-88 2.8 V6 MPFI '9' L44",
+      "index": 1
+    },
+    {
+      "year": "1987",
+      "engine": "2.8L",
+      "description": "1986-88 2.8 V6 MPFI '9' L44",
+      "index": 1
+    },
+    {
+      "year": "1988",
+      "engine": "2.8L",
+      "description": "1986-88 2.8 V6 MPFI '9' L44",
+      "index": 1
+    },
+    {
+      "year": "1985",
+      "engine": "2.8L",
+      "description": "1985 2.8 litre MPI",
+      "index": 7
+    },
+    {
+      "year": "1986",
+      "engine": "2.8L",
+      "description": "1986 2.8 litre MPI",
+      "index": 8
+    },
+    {
+      "year": "1985",
+      "engine": "5.0L",
+      "description": "1985 5.0 V8 PFI 'F' LB9",
+      "index": 9
+    },
+    {
+      "year": "1985",
+      "engine": "5.7L",
+      "description": "1985 5.7 V8 PFI '8' L98",
+      "index": 9
+    },
+    {
+      "year": "1986",
+      "engine": "5.0L",
+      "description": "1986-89 5.0 V8 PFI 'F' LB9 - A028 / A059",
+      "index": 10
+    },
+    {
+      "year": "1987",
+      "engine": "5.0L",
+      "description": "1986-89 5.0 V8 PFI 'F' LB9 - A028 / A059",
+      "index": 10
+    },
+    {
+      "year": "1988",
+      "engine": "5.0L",
+      "description": "1986-89 5.0 V8 PFI 'F' LB9 - A028 / A059",
+      "index": 10
+    },
+    {
+      "year": "1989",
+      "engine": "5.0L",
+      "description": "1986-89 5.0 V8 PFI 'F' LB9 - A028 / A059",
+      "index": 10
+    },
+    {
+      "year": "1986",
+      "engine": "5.7L",
+      "description": "1986-89 5.7 V8 PFI '8' L98 - A028 / A059",
+      "index": 10
+    },
+    {
+      "year": "1987",
+      "engine": "5.7L",
+      "description": "1986-89 5.7 V8 PFI '8' L98 - A028 / A059",
+      "index": 10
+    },
+    {
+      "year": "1988",
+      "engine": "5.7L",
+      "description": "1986-89 5.7 V8 PFI '8' L98 - A028 / A059",
+      "index": 10
+    },
+    {
+      "year": "1989",
+      "engine": "5.7L",
+      "description": "1986-89 5.7 V8 PFI '8' L98 - A028 / A059",
+      "index": 10
+    },
+    {
+      "year": "1986",
+      "engine": "3.8L",
+      "description": "1986-88 3.8 SFI '3' LG3 - A003 / A008",
+      "index": 11
+    },
+    {
+      "year": "1987",
+      "engine": "3.8L",
+      "description": "1986-88 3.8 SFI '3' LG3 - A003 / A008",
+      "index": 11
+    },
+    {
+      "year": "1988",
+      "engine": "3.8L",
+      "description": "1986-88 3.8 SFI '3' LG3 - A003 / A008",
+      "index": 11
+    },
+    {
+      "year": "1986",
+      "engine": "3.8L",
+      "description": "1986-91 3.8 SFI '7' LC2 - A003 / A008",
+      "index": 11
+    },
+    {
+      "year": "1987",
+      "engine": "3.8L",
+      "description": "1986-91 3.8 SFI '7' LC2 - A003 / A008",
+      "index": 11
+    },
+    {
+      "year": "1988",
+      "engine": "3.8L",
+      "description": "1986-91 3.8 SFI '7' LC2 - A003 / A008",
+      "index": 11
+    },
+    {
+      "year": "1989",
+      "engine": "3.8L",
+      "description": "1986-91 3.8 SFI '7' LC2 - A003 / A008",
+      "index": 11
+    },
+    {
+      "year": "1990",
+      "engine": "3.8L",
+      "description": "1986-91 3.8 SFI '7' LC2 - A003 / A008",
+      "index": 11
+    },
+    {
+      "year": "1991",
+      "engine": "3.8L",
+      "description": "1986-91 3.8 SFI '7' LC2 - A003 / A008",
+      "index": 11
+    },
+    {
+      "year": "1986",
+      "engine": "3.8L",
+      "description": "1986-87 3.8 SFI 'B' LG2 - A003 / A008",
+      "index": 11
+    },
+    {
+      "year": "1987",
+      "engine": "3.8L",
+      "description": "1986-87 3.8 SFI 'B' LG2 - A003 / A008",
+      "index": 11
+    },
+    {
+      "year": "1984",
+      "engine": "5.0L",
+      "description": "5.0L V8 CLCC (LV2) - (Y) - 84 - A006 / A007",
+      "index": 5
+    },
+    {
+      "year": "1984",
+      "engine": "5.0L",
+      "description": "5.0L V8 CLCC (L69) - (G) - 84 - A006 / A007",
+      "index": 5
+    },
+    {
+      "year": "1984",
+      "engine": "5.0L",
+      "description": "5.0L V8 CLCC (LG4) - (H) - 84 - A006 / A007",
+      "index": 5
+    },
+    {
+      "year": "1984",
+      "engine": "5.0L",
+      "description": "5.0L V8 CLCC (LG8) - (9) - 84 - A006 / A007",
+      "index": 5
+    },
+    {
+      "year": "1984",
+      "engine": "5.0L",
+      "description": "5.0L V8 CLCC (LM1) - (6) - 84 - A006 / A007",
+      "index": 5
+    },
+    {
+      "year": "1985",
+      "engine": "5.0L",
+      "description": "5.0L V8 CLCC (LV2) - (Y) - 85, 86, 87 - A006 / A007",
+      "index": 5
+    },
+    {
+      "year": "1986",
+      "engine": "5.0L",
+      "description": "5.0L V8 CLCC (LV2) - (Y) - 85, 86, 87 - A006 / A007",
+      "index": 5
+    },
+    {
+      "year": "1987",
+      "engine": "5.0L",
+      "description": "5.0L V8 CLCC (LV2) - (Y) - 85, 86, 87 - A006 / A007",
+      "index": 5
+    },
+    {
+      "year": "1985",
+      "engine": "5.0L",
+      "description": "5.0L V8 CLCC (LG8) - (9) - 85 - A006 / A007",
+      "index": 5
+    },
+    {
+      "year": "1985",
+      "engine": "5.0L",
+      "description": "5.0L V8 CLCC (L69) - (G) - 85 - A006 / A007",
+      "index": 5
+    },
+    {
+      "year": "1985",
+      "engine": "5.0L",
+      "description": "5.0L V8 CLCC (LG4) - (H) - 85, 86, 87 - A006 / A007",
+      "index": 5
+    },
+    {
+      "year": "1986",
+      "engine": "5.0L",
+      "description": "5.0L V8 CLCC (LG4) - (H) - 85, 86, 87 - A006 / A007",
+      "index": 5
+    },
+    {
+      "year": "1987",
+      "engine": "5.0L",
+      "description": "5.0L V8 CLCC (LG4) - (H) - 85, 86, 87 - A006 / A007",
+      "index": 5
+    },
+    {
+      "year": "1985",
+      "engine": "5.7L",
+      "description": "5.7L V8 CLCC (LM1) - (6) - 85, 86, 87, 88 - A006 / A007",
+      "index": 5
+    },
+    {
+      "year": "1986",
+      "engine": "5.7L",
+      "description": "5.7L V8 CLCC (LM1) - (6) - 85, 86, 87, 88 - A006 / A007",
+      "index": 5
+    },
+    {
+      "year": "1987",
+      "engine": "5.7L",
+      "description": "5.7L V8 CLCC (LM1) - (6) - 85, 86, 87, 88 - A006 / A007",
+      "index": 5
+    },
+    {
+      "year": "1988",
+      "engine": "5.7L",
+      "description": "5.7L V8 CLCC (LM1) - (6) - 85, 86, 87, 88 - A006 / A007",
+      "index": 5
+    },
+    {
+      "year": "1985",
+      "engine": "4.3L",
+      "description": "4.3L V8 CLCC (LB1) - (N) - 85, 86 - A006 / A007",
+      "index": 5
+    },
+    {
+      "year": "1986",
+      "engine": "4.3L",
+      "description": "4.3L V8 CLCC (LB1) - (N) - 85, 86 - A006 / A007",
+      "index": 5
+    },
+    {
+      "year": "1985",
+      "engine": "5.0L",
+      "description": "5.0L V8 CLCC (LF3) - (H) - 85, 86 - A006 / A007",
+      "index": 5
+    },
+    {
+      "year": "1986",
+      "engine": "5.0L",
+      "description": "5.0L V8 CLCC (LF3) - (H) - 85, 86 - A006 / A007",
+      "index": 5
+    },
+    {
+      "year": "1985",
+      "engine": "5.7L",
+      "description": "5.7L V8 CLCC (LS9) - (L) - 85, 86 - A006 / A007",
+      "index": 5
+    },
+    {
+      "year": "1986",
+      "engine": "5.7L",
+      "description": "5.7L V8 CLCC (LS9) - (L) - 85, 86 - A006 / A007",
+      "index": 5
+    },
+    {
+      "year": "1984",
+      "engine": "3.0L",
+      "description": "3.0l CLCC (LK9) - (E) - 84 85 - A005 / A012 / A018 / A019 / A066",
+      "index": 6
+    },
+    {
+      "year": "1985",
+      "engine": "3.0L",
+      "description": "3.0l CLCC (LK9) - (E) - 84 85 - A005 / A012 / A018 / A019 / A066",
+      "index": 6
+    },
+    {
+      "year": "1984",
+      "engine": "3.8L",
+      "description": "3.8l V6 CLCC (LD5) - (A) - 84, 85, 86, 87 - A005 / A012 / A018 / A019 / A066",
+      "index": 6
+    },
+    {
+      "year": "1985",
+      "engine": "3.8L",
+      "description": "3.8l V6 CLCC (LD5) - (A) - 84, 85, 86, 87 - A005 / A012 / A018 / A019 / A066",
+      "index": 6
+    },
+    {
+      "year": "1986",
+      "engine": "3.8L",
+      "description": "3.8l V6 CLCC (LD5) - (A) - 84, 85, 86, 87 - A005 / A012 / A018 / A019 / A066",
+      "index": 6
+    },
+    {
+      "year": "1987",
+      "engine": "3.8L",
+      "description": "3.8l V6 CLCC (LD5) - (A) - 84, 85, 86, 87 - A005 / A012 / A018 / A019 / A066",
+      "index": 6
+    },
+    {
+      "year": "1984",
+      "engine": "4.1L",
+      "description": "4.1l V6 CLCC (LC4) - (4) - 84, 85 - A005 / A012 / A018 / A019 / A066",
+      "index": 6
+    },
+    {
+      "year": "1985",
+      "engine": "4.1L",
+      "description": "4.1l V6 CLCC (LC4) - (4) - 84, 85 - A005 / A012 / A018 / A019 / A066",
+      "index": 6
+    },
+    {
+      "year": "1985",
+      "engine": "4.3L",
+      "description": "4.3L V6 CLCC (LS5) - (S) - 85, 86 - A005 / A012 / A018 / A019 / A066",
+      "index": 6
+    },
+    {
+      "year": "1986",
+      "engine": "4.3L",
+      "description": "4.3L V6 CLCC (LS5) - (S) - 85, 86 - A005 / A012 / A018 / A019 / A066",
+      "index": 6
+    },
+    {
+      "year": "1984",
+      "engine": "3.8L",
+      "description": "3.8l CLCC V6 (LC3) - (9) - 84 - A005 / A012 / A018 / A019 / A066",
+      "index": 6
+    },
+    {
+      "year": "1984",
+      "engine": "2.8L",
+      "description": "2.8 CARB (LE2) - (X) - 84, 85 - A005 / A012 / A018 / A019 / A066",
+      "index": 6
+    },
+    {
+      "year": "1985",
+      "engine": "2.8L",
+      "description": "2.8 CARB (LE2) - (X) - 84, 85 - A005 / A012 / A018 / A019 / A066",
+      "index": 6
+    },
+    {
+      "year": "1984",
+      "engine": "2.8L",
+      "description": "2.8 CARB (LC1) - (1) - 84 - A005 / A012 / A018 / A019 / A066",
+      "index": 6
+    },
+    {
+      "year": "1984",
+      "engine": "2.8L",
+      "description": "2.8 CARB (LH7) - (Z) - 84 - A005 / A012 / A018 / A019 / A066",
+      "index": 6
+    },
+    {
+      "year": "1984",
+      "engine": "2.8L",
+      "description": "2.8 CARB (LL1) - (L) - 84 - A005 / A012 / A018 / A019 / A066",
+      "index": 6
+    },
+    {
+      "year": "1984",
+      "engine": "2.8L",
+      "description": "2.8 CARB (LR2) - (B) - 84, 85 - A005 / A012 / A018 / A019 / A066",
+      "index": 6
+    },
+    {
+      "year": "1985",
+      "engine": "2.8L",
+      "description": "2.8 CARB (LR2) - (B) - 84, 85 - A005 / A012 / A018 / A019 / A066",
+      "index": 6
+    },
+    {
+      "year": "1986",
+      "engine": "2.8L",
+      "description": "2.8l CARB CHEVY - (LE2) - (X) - 86 - A005 / A012 / A018 / A019 / A066",
+      "index": 6
+    },
+    {
+      "year": "1986",
+      "engine": "5.0L",
+      "description": "5.0l V8 CLCC (L69) - (G) - 86, 87, 88 - A005 / A012 / A018 / A019 / A066",
+      "index": 6
+    },
+    {
+      "year": "1987",
+      "engine": "5.0L",
+      "description": "5.0l V8 CLCC (L69) - (G) - 86, 87, 88 - A005 / A012 / A018 / A019 / A066",
+      "index": 6
+    },
+    {
+      "year": "1988",
+      "engine": "5.0L",
+      "description": "5.0l V8 CLCC (L69) - (G) - 86, 87, 88 - A005 / A012 / A018 / A019 / A066",
+      "index": 6
+    },
+    {
+      "year": "1988",
+      "engine": "5.0L",
+      "description": "5.0L V8 CLCC (LG4) - (H) - 88 - A005 / A012 / A018 / A019 / A066",
+      "index": 6
+    }
+  ],
+  "notes": {
+    "0": "A030\n4.3L TBI CPC - (LB4) - (Z) - 86, 87 CARS\nA033\n4.3L TBI - (LB4) - (Z) - 86,87,88 TRUCKS\n5.0L TBI - (L03) - (H) - 87,88 TRUCKS\n5.7L TBI - (L05) - (K) - 87,88 TRUCKS\nMW2 uses \"Idle Flag\" and \"High Bat Voltage\"\nMWAF1 uses \"Clear Flood Flag\"\nA035\n2.8L TBI CPC - (LL2) - (R) - 86,87 TRUCKS\nMW2 uses \"Cool Flag\" and \"High Bat Voltage\"\nMWAF1 uses \"Not Closed Loop\"\nA040\n2.8L TBI (LL2) (VIN=R) 88,89,90,91 TRUCKS\n3.1L TBI (LG6) (VIN=D) 89 TRUCKS\n2.8L TBI (LL2) (VIN=R) 92 S TRUCK\n2.8L TBI (LL2) (VIN=R) 93 S TRUCK\nMW2 uses \"Cool Flag\" and \"High Bat Voltage\"\nMWAF1 uses \"Not Closed Loop\"\nA058\n4.3L TBI (LB4) (VIN=Z) 89 TRUCKS\n4.3L TBI (LB4) (VIN=Z) 90 91 S/T TRUCKS w/auto TRANS\n4.3L TBI (LB4) (VIN=Z) 90 C/K/G/M/L/R/V TRUCKS\n4.3L TBI (LU2) (VIN=B) 90 TRUCKS\n5.0L TBI (L03) (VIN=H) 89, 90 TRUCKS\n5.7L TBI (L05) (VIN=K) 89 TRUCKS\n5.7L TBI (L05) (VIN=K) 90 TRUCKS LIGHT DUTY EMISSIONS\n6.0L TBI (LS0) (VIN=P) 89 TRUCKS\n7.4L TBI (L19) (VIN=N) 89 TRUCKS\n7.4L TBI (L19) (VIN=N) 90 TRUCKS LIGHT DUTY E// NS\n7.4L TBI (L19) (VIN=N) 91 TRUCKS LIGHT DUTY EMISSIONS\nMW2 uses \"Idle Flag\" and \"1st Time Idle Flag\"\nMWAF1 uses \"Clear Flood Flag\"\nA068\n4.3L TBI - (LB4) - (Z) - 88 CARS\nMW2 uses \"Cool Flag\" and \"High Bat Voltage\"\nMWAF1 uses \"Not Closed Loop\"\nA084\n4.3L TBI - (LB4) - (Z) - 89,90 CARS\nMW2 uses \"Idle Flag\" and \"High Bat Voltage\"\nMWAF1 uses \"Not Closed Loop\"",
+    "2": "A041\nA83\nA090\n1988 5.0 V8 TBI LO3\n1989-92 5.0 V8 TBI 'E' L03 ('F' body)\n1989-90 5.0 V8 TBI 'E' L03 ('B' body)\n1989-90 5.7 V8 TBI '7' L05 ('B' body)",
+    "3": "A001\nA062\n1982 5.0 V8 CFI '7' LU5\n1982 5.7 V8 CFI '8' L83\n1982-86 1.8 L4 TBI 'O' LH8\n1982-86 2.5 L4 TBI 'R' LR8\n1982-86 2.5 L4 TBI 'U' L68\n1982-86 2.5 L4 TBI '2' LQ9\n1985-86 2.5 L4 TBI 'E' LN8\n1983 5.0 V8 CFI 'S' LU5",
+    "4": "VN & VP Holden Commodore",
+    "12": "A063\n1985 4.3 V6 TBI 'Z' LB4\n1985 5.0 V8 CFI '5' LB9\n1983-85 5.7 V8 CFI '8' L83",
+    "13": "A104 16144288\n4.3L TBI (LB4) (VIN=Z) 90 C/K TRUCK\n4.3L TBI (LB4) (VIN=Z) 91 S/T TRUCK W/MANUAL TRANSMISSION\n4.3L TBI (LB4) (VIN=Z) 91 C,K,G,M,L TRUCK W/MANUAL TRANSMIS\n4.3L TBI (LB4) (VIN=Z) 90 M/L/G\n4.3L TBI (LB4) (VIN=Z) 90 S/T TRUCK W/MANUAL TRANSMISSION\n4.3L TBI (LB4) (VIN=Z) 92 C,K,S,T,M,L,G TRUCK\n4.3L TBI (LB4) (VIN=Z) 93 C,K TRUCK\nMW2 uses \"1st time Idle Flag\" and \"ESC 43B Ready for PE\"\nMWAF1 uses \"Old High Gear Flag\" and \"4-3 Downshift for TCC unlock\"\nMCU2IO uses \"AIR Divert\" and \"AIR Switch\"\nSensor uses \"FP Switch Voltage\" (Fuel Pump)\nA136\n3.1L TBI (LG6) (VIN=D) 91 U VAN\n3.1L TBI (LG6) (VIN=D) 92 U VAN\n3.1L TBI (LG6) (VIN=D) 93 U VAN\n3.1L TBI (LG6) (VIN=D) 94 1,2,3U VAN\n3.1L TBI (LG6) (VIN=D) 95 1,2,3U VAN\nMW2 uses \"High Bat Voltage\" and \"ESC 43B Ready for PE\"\nMWAF1 uses \"Old High Gear Flag\" and \"4-3 Downshift for TCC unlock\"\nMCU2IO uses \"Fan #1\", \"Fan #2\" and \"Heated Windshield\"\nSensor uses \"FP Switch Voltage\" (Fuel Pump)\nA137\n6.0L TBI (LS0) (VIN=P) 91\n7.0L TBI (LR0) (VIN=M) 91\n6.0L TBI (LS0) (VIN=P) 92 GMT530 TRUCK\n7.0L TBI (LR0) (VIN=M) 92 GMT530 TRUCK\n6.0L TBI (LS0) (VIN=P) 93 GMT530 TRUCK\n7.0L TBI (LR0) (VIN=M) 93 GMT530 TRUCK\n6.0L TBI (LS0) (VIN=P) 94 GMT530 TRUCK\n7.0L TBI (LR0) (VIN=M) 94 GMT530 TRUCK\n6.0L TBI (LS0) (VIN=P) 95 GMT530 TRUCK\n7.0L TBI (LR0) (VIN=M) 95 GMT530 TRUCK\nMW2 uses \"1st time Idle Flag\" and \"OL Idle Flag\"\nMWAF1 uses \"CL Idle\" and \"AF Cold Park\"\nMCU2IO uses \"Idle Kicker Switch\" and \"Idle Kicker Light\"\nSensor uses \"PS Switch Voltage\" (Power Steering)\nA179\nA195\n5.0L TBI L03 VIN=H 92 C,K,G\n5.7L TBI L05 VIN=K 92 C,K,G,R,V\n5.0L TBI L03 VIN=H 93 C,K\n5.7L TBI L05 VIN=K 93 C,K,P\n5.0L TBI L03 VIN=H 94 C,K\n5.7L TBI L05 VIN=K 94 C,K,P\n5.0L TBI L03 VIN=H 95 C,K\n5.7L TBI L05 VIN=K 95 C,K,P\n5.7L TBI L05 VIN=K 92 CNG COMPRESSED NATURAL GAS G VAN & C/K TRUCK\nMW2 uses \"1st time Idle Flag\" and \"OL Idle Flag\"\nMWAF1 uses \"CL Idle\" and \"AF Cold Park\"\nMCU2IO uses \"AIR Divert\" and \"AIR Switch\"\nSensor uses \"FP Switch Voltage\" (Fuel Pump)",
+    "1": "1986-88 2.8 V6 MPFI '9' L44",
+    "7": "1985 2.8 litre MPI",
+    "8": "1986 2.8 litre MPI",
+    "9": "1985 5.0 V8 PFI 'F' LB9\n1985 5.7 V8 PFI '8' L98",
+    "10": "A028\nA059\n1986-89 5.0 V8 PFI 'F' LB9\n1986-89 5.7 V8 PFI '8' L98",
+    "11": "A003\nA008\n1986-88 3.8 SFI '3' LG3\n1986-91 3.8 SFI '7' LC2\n1986-87 3.8 SFI 'B' LG2",
+    "5": "A006\nA007\n5.0L V8 CLCC (LV2) - (Y) - 84\n5.0L V8 CLCC (L69) - (G) - 84\n5.0L V8 CLCC (LG4) - (H) - 84\n5.0L V8 CLCC (LG8) - (9) - 84\n5.0L V8 CLCC (LM1) - (6) - 84\n5.0L V8 CLCC (LV2) - (Y) - 85, 86, 87\n5.0L V8 CLCC (LG8) - (9) - 85\n5.0L V8 CLCC (L69) - (G) - 85\n5.0L V8 CLCC (LG4) - (H) - 85, 86, 87\n5.7L V8 CLCC (LM1) - (6) - 85, 86, 87, 88\n4.3L V8 CLCC (LB1) - (N) - 85, 86\n5.0L V8 CLCC (LF3) - (H) - 85, 86\n5.7L V8 CLCC (LS9) - (L) - 85, 86",
+    "6": "A005\nA012\nA018\nA019\nA066\n3.0l CLCC (LK9) - (E) - 84 85\n3.8l V6 CLCC (LD5) - (A) - 84, 85, 86, 87\n4.1l V6 CLCC (LC4) - (4) - 84, 85\n4.3L V6 CLCC (LS5) - (S) - 85, 86\n3.8l CLCC V6 (LC3) - (9) - 84\n2.8 CARB (LE2) - (X) - 84, 85\n2.8 CARB (LC1) - (1) - 84\n2.8 CARB (LH7) - (Z) - 84\n2.8 CARB (LL1) - (L) - 84\n2.8 CARB (LR2) - (B) - 84, 85\n2.8l CARB CHEVY - (LE2) - (X) - 86\n5.0l V8 CLCC (L69) - (G) - 86, 87, 88\n5.0L V8 CLCC (LG4) - (H) - 88"
+  }
+}

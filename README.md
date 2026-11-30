@@ -1,0 +1,54 @@
+# OBD1and2
+
+Windows diagnostics for **OBD-I GM ALDL** and **generic OBD-II through OBDLink**.
+Independent source copy of [ALDLai](https://github.com/kj4dxk/ALDLai), preserving its original and third-party licensing. ALDLai remains a separate project.
+
+## Getting started
+
+1. Run **OBD1and2.exe**. No Python or application installer needed; the adapter's Windows USB driver is still required.
+2. Connect the complete OBDLink to the vehicle and turn the ignition on. USB communication alone does not establish vehicle power or ECU communication.
+3. In **Config**, tap its COM port, keep **115200** for the verified adapter, and tap **Save and connect**. The port list refreshes without opening ports.
+4. **Dashboard** shows discovered parameters and marching history. **Focused** omits status/log headings. Each responding ECU has its own selector and each PID its own age; saved/stale values are gray.
+5. **Gauges**, **Maps**, and **Log** reuse ALDLai components. Log opens the current file, its folder, or a copyable path. Closing the window stops polling, flushes the log and releases the adapter.
+
+Starting application: **2015 Toyota RAV4 / generic OBD-II**. Actual PID support is discovered from the vehicle. **OBD-I / ALDL** opens the preserved full ALDL dashboard and vehicle chooser; its sidebar can return to OBD-II.
+
+## Verified adapter
+
+The user's **OBDLink part 408101, hardware 2.7, manufactured January 7, 2014** answered at **115200 baud** with **OBDLink r2.7**, **STN1100 v3.3.0**, and ELM compatibility ID **ELM327 v1.3a**. It is the older OBDLink family, not assumed to be a current SX/MX/EX. Live identification/USB serial numbers are not committed.
+
+It reported **0.0V** at identification, so a live RAV4 ECU connection has not yet been verified. No firmware was flashed. The application uses automatic vehicle protocol detection rather than assuming its stored protocol matches the car.
+
+## Implemented OBD-II support
+
+- Prompt-delimited AT/STN communication and standard read-only request/response. This is ordinary adapter UART, unlike ALDL's 160-baud pulse sampling. Use the OBDLink's complete OBD-II cable; no ALDL resistor.
+- Supported-PID discovery, independent per-ECU state, 11/29-bit CAN ISO-TP assembly and ISO/J1850 header parsing. Incomplete frames are rejected; missing data never becomes zero.
+- Common Mode 01 conversions: RPM, speed, temperatures, fuel corrections, throttle/pedal, MAP, MAF, timing advance, pressures, fuel rate, voltage and narrow/wideband oxygen. Unknown supported PIDs are preserved as hex.
+- MIL/readiness structured status, stored/pending/permanent DTC numbers and VIN when supported. Manufacturer-specific fault meanings are not invented.
+- Identity-based selected-COM reconnect, default raw-reply/decoded JSONL logging, disk-error retry, newest useful log replay and graceful shutdown.
+- Saved LTFT/STFT/O2/TPS observed maps reuse finite exponential averages and weather-map colors. Same-ECU values must be fresh. Generic OBD-II supplies no IAC-step/target-idle PID, so IAC mapping is not offered.
+- Optional Home Assistant MQTT discovery uses its own topics and explicit local credential file. No credentials are bundled or automatically imported.
+
+Only diagnostic read services **01, 03, 07, 09 and 0A** are implemented. No ECU writes, fault clearing, active tests or firmware updates. Toyota ABS/SRS/body, proprietary transmission PIDs and cylinder misfire histories are outside the current generic implementation.
+
+## Files and isolation
+
+Files are relative to the EXE or repository when running source:
+
+- `OBD1and2.toml`: COM identity, baud, vehicle and mode.
+- `OBD2_*_LOG.jsonl`: raw exchanges and decoded OBD-II data, separate from WinALDL logs.
+- `OBD2-maps/`: observed OBD-II maps.
+- `OBD1and2-ALDL/`: independent ALDL configuration, profiles, logs and maps.
+- Optional `OBD1and2-mqtt.json`: host/port/username/password using the inherited MQTTConfig schema. Discovery/state topics begin `obd1and2/`. Non-retained `PRESS` to `obd1and2/command/close` closes the OBD-II display when MQTT is configured.
+
+The executable can coexist with ALDLai without overwriting its configuration. The inherited ALDL MQTT entities and close topics are separately namespaced under obd1and2/aldl/, so they do not control or overwrite the original app.
+
+## Source and checks
+
+Python 3.11+: install `packaging/requirements-build.txt` and run `python obd1and2_app.py`. Options: `--obd1`, `--obd2`, `--offline`. Build: `python packaging/build_obd1and2.py`.
+Tests: `python -m unittest discover -s tests -v`.
+Packaged tests: `OBD1and2.exe --smoke-test result.json` and `OBD1and2.exe --aldl-smoke-test aldl-result.json`.
+
+See [protocol design](docs/OBD2.md), [provenance](docs/OBD1and2-Provenance.md), and [original ALDLai documentation](README-ALDLai.md).
+
+Original code/documentation: **CC BY-SA 3.0**; third-party terms remain unchanged. See [LICENSING.md](LICENSING.md).

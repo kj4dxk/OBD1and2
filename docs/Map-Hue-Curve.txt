@@ -1,0 +1,32 @@
+Smooth hue curve for the Lovelace weather-map palette
+
+Let t = clamp((displayed_value - map_min) / (map_max - map_min), 0, 1).
+Use t = 0.5 when all populated cells have the same displayed value.
+BLM and INT use their displayed fuel correction percentages here.
+
+Hue in degrees, before wrapping:
+H(t) = 18583.98928408359 t^6 - 55005.479045730215 t^5
+     + 58838.61853596679 t^4 - 26895.817767315624 t^3
+     + 4563.214081433036 t^2 - 358.93638643820543 t
+     + 205.65217391304913.
+
+Final HSV hue = (H(t) mod 360) / 360.
+
+This degree-six interpolating fit passes through all seven palette hue samples
+at t = 0, 1/6, 2/6, 3/6, 4/6, 5/6, 1. The source colors are:
+#2c7bb6, #00bcd4, #4caf50, #ffeb3b, #ff9800, #f44336, #9c27b0.
+These are the existing Lovelace ALDL gauge colors, not a claim of an official
+universal NWS palette definition. The unwrapped hue samples are approximately
+205.652, 186.792, 122.424, 53.878, 35.765, 4.105, -68.759 degrees.
+Unwrapping purple below zero preserves the intended red-to-purple transition.
+The fitted hue is monotonic throughout the normalized range.
+
+Saturation and value retain the palette anchor values. Between neighboring
+anchors they use smoothstep interpolation, blend = f*f*(3-2*f), for smooth
+brightness/saturation transitions as well as continuous hue. HSV is converted
+to RGB and rounded to 8-bit channels for display; finite screen colors still
+have normal quantization, but the seven discrete bands are gone.
+
+The legend uses the same continuous function as the cells. Dynamic min/max,
+blank cells, contrast-aware text and foreground/background update inversion
+remain unchanged. No additional numerical libraries are needed at runtime.

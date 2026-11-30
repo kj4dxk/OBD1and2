@@ -1,0 +1,30 @@
+WinALDL extraction address map
+=============================
+Original: winaldl_110a_original.exe in sibling decompilation folder.
+SHA256 recorded below in provenance.json.
+
+0x454274: profile-name pointer array. Index13 -> 0x4542b8 '16144288'.
+0x41a8c0: switch case13 invokes 0x416440 on profile object +0x184c.
+0x416440: decoder. Requires logical count 0x17=23 via 0x4247a0.
+0x4010a0: returns logical byte/index from buffered frame; +4 skips stored count.
+0x456a20: raw-field name pointers (23 entries, then NULL).
+0x417d70: coolant polynomial, constants at 0x449b30..0x449b58 (binary64).
+0x449ad4..0x449af4, 0x449b28/2c: other sensor constants (binary32).
+0x418ad0: configurable TPS voltage-to-percent conversion.
+0x423a50: wrapper calling 0x418ad0 through global object pointer 0x45b75c.
+0x416440 + raw MWAF1 (offset0x48) &0x80: internal closed-loop state.
+0x455768 / 0x455534 / 0x45523c: profile flag-label tables.
+0x456574 / 0x456344 / 0x456114: profile diagnostic-label tables.
+0x419780 / 0x419f90: choose flag/DTC label tables for case13.
+0x4195c0: serializes flag bits LOW to HIGH (bit0 first), matching table ordering.
+0x417ba0: serializes three diagnostic bytes.
+0x416b30: serializes MW2, MWAF1, MCU2IO.
+0x423960: first statistics call; emulator stops before this unrelated table accumulation.
+
+Version0.2 adds streaming; see research/TRANSPORT_EXTRACTION.txt. Byte count23 here refers to the already-decoded
+frame buffer, NOT the number of bytes returned by a serial read.
+Statistics tables, min/max tracking, GUI and datalogging formatting are not ported.
+
+Profile support is broader than one ECM. The API fixes the same profile as the
+user's historical configuration; it does not claim all $99 calibrations are identical.
+The supplied 77-row real van log now passes all sensor/flag comparisons. A raw UART capture is still needed for physical transport validation.

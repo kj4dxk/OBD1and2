@@ -1,0 +1,28 @@
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "obd1and2"
+dynamic = ["version"]
+description = "OBD-I ALDL and OBD-II OBDLink diagnostic dashboards and logging"
+requires-python = ">=3.11"
+license = {text = "CC-BY-SA-3.0 for kj4dxk-owned original portions only; third-party terms retained (see LICENSING.md)"}
+dependencies = ["tomli>=2; python_version < '3.11'", "pyserial>=3.5,<4", "paho-mqtt>=2.1,<3"]
+
+[tool.setuptools.packages.find]
+include = ["g2500_aldl*", "obd1and2*"]
+
+[tool.setuptools.dynamic]
+version = {file = "g2500_aldl/version.txt"}
+
+[tool.setuptools.package-data]
+g2500_aldl = ["version.txt", "legacy_profiles.json", "applicability.json"]
+
+[project.optional-dependencies]
+serial = ["pyserial>=3.5,<4"]
+
+mqtt = ["paho-mqtt>=2.1,<3"]
+
+[tool.setuptools]
+license-files = ["LICENSING.md", "LICENSE-ORIGINAL-CC-BY-SA-3.0.txt"]

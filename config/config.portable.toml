@@ -1,0 +1,10 @@
+format_version = 1
+active_profile = "profiles/16146299.toml"
+
+[transport]
+backend = "ft232r_d2xx"
+serial_number = "auto"
+baudrate = 4800
+auto_profile = true
+
+# Optional: add your own [mqtt] section using config.example.toml as a guide.
