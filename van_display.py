@@ -712,7 +712,7 @@ class VanDisplay:
         from g2500_aldl.live_status import live_status
         return live_status(self.status,self.link_connected,self.last_frame,time.monotonic(),
                            getattr(self.latest_snapshot,'rpm',None),
-                           self.recorded_history is not None)
+                           self.recorded_history is not None,backend=self.settings.backend)
 
     def paint_dashboard_header(self,w,size,title):
         heading=self.settings.title+' | ECU '+str(self.settings.ecu.get('service_number','Unknown'))

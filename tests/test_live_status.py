@@ -75,7 +75,9 @@ class LiveStatusTests(unittest.TestCase):
                          'NO FT232R USB ADAPTER')
 
     def test_serial_open_without_valid_frames(self):
+        self.assertIn('USB FTDI connected',live_status('',True,None,100))
         self.assertIn('NO ECU DATA',live_status('',True,None,100))
+        self.assertIn('COM adapter open',live_status('',True,None,100,backend='com'))
 
     def test_live_engine_states(self):
         self.assertIn('ENGINE RUNNING',live_status('',True,99,100,650))

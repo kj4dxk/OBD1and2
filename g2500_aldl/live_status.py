@@ -16,11 +16,12 @@ def missing_ftdi_status(devices=(),selected_serial=None):
         return 'FTDI USB BUSY / IDENTITY HIDDEN | close other cable applications | '+detail
     return 'FT232R USB MISSING | '+detail
 
-def live_status(connection, connected, last_frame, now, rpm=None, recorded=False):
+def live_status(connection, connected, last_frame, now, rpm=None, recorded=False, backend='ft232r_d2xx'):
     if not connected:
         text=connection
     elif last_frame is None or recorded:
-        text='NO ECU DATA — serial connected; waiting for valid frames'
+        adapter='USB FTDI connected' if backend=='ft232r_d2xx' else 'COM adapter open'
+        text=f'NO ECU DATA — {adapter}; waiting for valid ECU frames'
     elif now-last_frame>4:
         text=f'NO DATA FLOW — last frame {now-last_frame:.1f}s ago; engine state unknown'
     elif rpm is None:

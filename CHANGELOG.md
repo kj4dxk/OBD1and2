@@ -1,5 +1,9 @@
 # Release notes
 
+## 2026.12.01.0936
+
+- FTDI-without-ECU-data status now says "USB FTDI connected" and separately waits for valid ECU frames. COM uses "COM adapter open". Adapter access no longer implies an ECU connection.
+
 ## OBD1and2 2026.11.30.1854
 
 - Integrated ALDL and OBD-II under a shared Config diagnostic-system selector in one native window.
