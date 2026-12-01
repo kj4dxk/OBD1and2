@@ -69,9 +69,10 @@ class OBD2USBTests(unittest.TestCase):
                 try:
                     root.after_cancel(ui.port_timer)
                     ui.adapter_updates.put(([Port('COM99','OBDLink','DEMOA',1027,24577)],'',
-                        [FTDIDevice(0,0,5,0x04036001,0,'DEMO','OBDLink')],''))
+                        [FTDIDevice(0,0,5,0x04036001,0,'DEMO','FT232R USB UART'),
+                         FTDIDevice(1,0,5,0x04036001,0,'OTHER','FT232R USB UART')],''))
                     ui.refresh_ports();root.update()
-                    self.assertEqual(set(ui.port_table.get_children()),{'COM99','usb:DEMO'})
+                    self.assertEqual(set(ui.port_table.get_children()),{'COM99','usb:DEMO','usb:OTHER'})
                     self.assertEqual(ui.port_table.selection(),('usb:DEMO',))
                     self.assertEqual(ui.routes['usb:DEMO'],dict(backend='d2xx',usb_serial='DEMO'))
                 finally:ui.close();root.mainloop()

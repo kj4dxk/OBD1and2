@@ -36,7 +36,7 @@ def format_value(record):
 
 
 class OBD2Display:
-    def __init__(self,root,on_mode=None,offline=False):
+    def __init__(self,root,on_mode=None,offline=False,auto_connect=True):
         self.root=root;self.on_mode=on_mode;self.settings=load_config();self.stop=threading.Event()
         self.events=queue.Queue();self.worker=None;self.session=None;self.closing=False;self.page='Dashboard'
         from .mqtt import Publisher
@@ -62,7 +62,6 @@ class OBD2Display:
         self.sidebar=ttk.Frame(root,padding=8);self.sidebar.pack(side='left',fill='y')
         for name in ('Config','Dashboard','Focused','Gauges','Maps','Log','Specification'):
             ttk.Button(self.sidebar,text=name,command=lambda n=name:self.show(n)).pack(fill='x',pady=3)
-        ttk.Button(self.sidebar,text='OBD-I / ALDL',command=self.obd1).pack(side='bottom',fill='x',pady=10)
         self.content=ttk.Frame(root);self.content.pack(side='left',fill='both',expand=True)
         self.header=ttk.Label(self.content,text=self.status,wraplength=700,font=('Segoe UI',11));self.header.pack(fill='x',padx=10,pady=8)
         self.header.bind('<Configure>',lambda e:self.header.configure(wraplength=max(100,e.width)))
@@ -89,18 +88,20 @@ class OBD2Display:
             wraplength=650,justify='left',font=('Segoe UI',12)).pack(fill='both',expand=True)
         self.pages['Specification']=spec
         configured=self.settings.get('usb_serial') if self.settings.get('backend')=='d2xx' else self.settings.get('com_port')
-        self.show('Dashboard' if configured else 'Config')
+        self.show('Dashboard' if configured and auto_connect else 'Config')
         from g2500_aldl.windows_chrome import apply
         root.update_idletasks();apply(root)
         from g2500_aldl.windows_icon import install
         self.window_icon=install(root,Path(__file__).resolve().parents[1]/'assets/OBD1and2.ico')
         root.protocol('WM_DELETE_WINDOW',self.close)
         self.refresh_ports();self.poll()
-        if configured and not offline:self.start()
+        if configured and auto_connect and not offline:self.start()
 
     def build_config(self):
         frame=ttk.Frame(self.host,padding=15);self.pages['Config']=frame
-        ttk.Label(frame,text='2015 Toyota RAV4 · Generic OBD-II / OBDLink',font=('Segoe UI',15,'bold')).pack(anchor='w',pady=8)
+        from .configuration_ui import system_selector
+        system_selector(frame,'obd2',lambda mode:self.on_mode(mode) if self.on_mode else None).pack(fill='x')
+        ttk.Label(frame,text='Generic OBD-II / OBDLink',font=('Segoe UI',15,'bold')).pack(anchor='w',pady=8)
         ttk.Label(frame,text='Direct USB / D2XX is preferred for FT232R OBDLink: no COM port is required. Windows COM is an alternative row. The list refreshes without opening adapters. UART baud is separate from vehicle bus speed.',
                   wraplength=650).pack(fill='x',pady=8)
         self.vehicle=tk.StringVar(value=self.settings.get('vehicle','2015 Toyota RAV4'))
@@ -160,7 +161,7 @@ class OBD2Display:
             self.routes={p.device:dict(backend='com',**p.settings()) for p in ports}
             descriptions={p.device:(p.device+' · COM',p.description+' · '+(p.serial or p.hwid)) for p in ports}
             for device in devices:
-                if device.device_type==5 and device.serial_number and ('obdlink' in device.description.lower() or device.serial_number==self.settings.get('usb_serial')):
+                if device.device_type==5 and device.serial_number:
                     key='usb:'+device.serial_number
                     self.routes[key]=dict(backend='d2xx',usb_serial=device.serial_number)
                     descriptions[key]=('USB / D2XX',device.description+' · '+device.serial_number+(' · in use' if device.opened else ' · available'))
@@ -191,11 +192,11 @@ class OBD2Display:
         if not self.port_table.selection():messagebox.showerror('Choose adapter','Tap the OBDLink USB / D2XX or COM row.',parent=self.root);return
         chosen=self.routes.get(self.port_table.selection()[0])
         if chosen is None:return
-        settings=dict(mode='obd2',vehicle=self.vehicle.get().strip() or 'OBD-II vehicle',baudrate=self.baud.get(),**chosen)
+        settings=dict(mode='obd2',unified_config=1,vehicle=self.vehicle.get().strip() or 'OBD-II vehicle',baudrate=self.baud.get(),**chosen)
         try:save_config(settings)
         except (OSError,ValueError) as exc:messagebox.showerror('Save configuration',str(exc),parent=self.root);return
         if settings['vehicle']!=self.settings.get('vehicle') and self.on_mode:
-            self.close(mode='obd2');return
+            self.on_mode('obd2',True);return
         self.settings=settings;self.status='Connecting selected adapter…';self.show('Dashboard')
         self.stop.set()
         def restart():
@@ -317,5 +318,7 @@ class OBD2Display:
             if (self.worker and self.worker.is_alive()) or not self.maps.done.is_set():self.root.after(100,finish);return
             if mode and self.on_mode:self.on_mode(mode)
             if self.window_icon:self.window_icon.close()
-            self.root.destroy()
+            callback=getattr(self,'on_closed',None)
+            if callback:callback()
+            else:self.root.destroy()
         finish()

@@ -932,6 +932,7 @@ class VanDisplay:
                     for widget in root.winfo_children():widget.destroy()
                     self.__init__(root,settings=settings,offline=self.resume_offline,log_directory=self.log_directory)
                     if collapsed:self.toggle_sidebar()
+                elif getattr(self,'on_closed',None):self.on_closed()
                 else:self.root.destroy()
             else:
                 self.status='Saving and closing log file...'

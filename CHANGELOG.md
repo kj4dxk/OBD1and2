@@ -1,5 +1,12 @@
 # Release notes
 
+## OBD1and2 2026.11.30.1854
+
+- Integrated ALDL and OBD-II under a shared Config diagnostic-system selector in one native window.
+- New installs start in the full ALDL vehicle/ECU/cable chooser; existing installs visit unified Config once. Save and connect persists the selected system.
+- All FT232R USB adapters are listed, including generic USB UART descriptions; adapter listing does not open devices or guess the diagnostic protocol.
+- Removed separate sidebar mode-switch buttons. Switching drains acquisition, maps, MQTT and logs before the next protocol view starts.
+
 ## OBD1and2 2026.11.30.1150
 
 - First public standalone Windows x64 release; yellow engine icon without lettering.

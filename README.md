@@ -5,7 +5,7 @@
 **Download and double-click. No Python or application installation needed.**
 [Release notes, portable ZIP, source and checksums](https://github.com/kj4dxk/OBD1and2/releases/latest).
 
-Current version: **2026.11.30.1150**.
+Current version: **2026.11.30.1854**.
 
 Windows diagnostics for **OBD-I GM ALDL** and **generic OBD-II through OBDLink**.
 Independent source copy of [ALDLai](https://github.com/kj4dxk/ALDLai), preserving its original and third-party licensing. ALDLai remains a separate project.
@@ -18,11 +18,13 @@ Independent source copy of [ALDLai](https://github.com/kj4dxk/ALDLai), preservin
 
 1. [Download **OBD1and2.exe**](https://github.com/kj4dxk/OBD1and2/releases/latest/download/OBD1and2.exe), save it in a writable folder, and run it. No Python or application installer needed; the adapter's Windows USB driver is still required.
 2. Connect the complete OBDLink to the vehicle and turn the ignition on. USB communication alone does not establish vehicle power or ECU communication.
-3. In **Config**, tap its **USB / D2XX** row, keep **115200** for the verified adapter, and tap **Save and connect**. This opens the FT232R directly by USB serial identity through FTDI's D2XX driver; no COM port is required. A Windows COM row remains an explicit alternative. Adapter enumeration does not open devices.
+3. In **Config**, choose **OBD-II · OBDLink**, then tap its **USB / D2XX** row, keep **115200** for the verified adapter, and tap **Save and connect**. This opens the FT232R directly by USB serial identity through FTDI's D2XX driver; no COM port is required. A Windows COM row remains an explicit alternative. Adapter enumeration does not open devices.
 4. **Dashboard** shows discovered parameters and marching history. **Focused** omits status/log headings. Each responding ECU has its own selector and each PID its own age; saved/stale values are gray.
 5. **Gauges**, **Maps**, and **Log** reuse ALDLai components. Log opens the current file, its folder, or a copyable path. Closing the window stops polling, flushes the log and releases the adapter.
 
-Starting application: **2015 Toyota RAV4 / generic OBD-II**. Actual PID support is discovered from the vehicle. **OBD-I / ALDL** opens the preserved full ALDL dashboard and vehicle chooser; its sidebar can return to OBD-II.
+**One Config flow for both systems:** choose **OBD-I · GM ALDL** or **OBD-II · OBDLink** at the top of Config. ALDL shows the complete year, engine, application/ECU and cable chooser; OBD-II shows vehicle label, adapter and UART baud. Both USB/D2XX and COM routes are listed without opening adapters. A general FT232R cable is visible even when its USB description does not contain OBDLink. Choosing a system alone does not save it or connect. **Save and connect** persists that system. New installs begin with ALDL Config; upgrades show the shared chooser once.
+
+Actual OBD-II PID support is discovered from the vehicle. The selected diagnostic system determines the communication protocol; an FT232R chip alone cannot distinguish a bare ALDL cable from a complete OBDLink. Use the correct vehicle cable. Switching systems drains the previous owner and file writers before rebuilding the views in the same window.
 
 ## Verified adapter
 

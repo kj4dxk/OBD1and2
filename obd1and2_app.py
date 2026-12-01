@@ -1,4 +1,4 @@
-"""Portable entry point. --obd1 preserves the complete original ALDL display."""
+"""Portable entry point for the integrated OBD-I/OBD-II application."""
 import sys
 from pathlib import Path
 
@@ -13,32 +13,10 @@ def run(mode=None,offline=False):
         ctypes.windll.shcore.SetProcessDpiAwareness(2)
         ctypes.windll.shell32.SetCurrentProcessExplicitAppUserModelID('kj4dxk.OBD1and2')
     except (AttributeError,OSError):pass
-    mode=mode or load_config().get('mode','obd2')
-    while mode:
-        root=tk.Tk();next_mode=[]
-        def change(value):
-            settings=load_config();settings['mode']=value;save_config(settings);next_mode.append(value)
-        try:
-            if mode=='obd1':
-                from van_display import VanDisplay
-                from g2500_aldl.selection import selection_required
-                from g2500_aldl.storage import application_directory
-                ui=VanDisplay(root,offline=offline,setup_only=selection_required(),log_directory=application_directory()/'OBD1and2-ALDL')
-                from g2500_aldl.windows_icon import install
-                if ui.window_icon:ui.window_icon.close()
-                icon=Path(__file__).resolve().parent/'assets/OBD1and2.ico'
-                root.iconbitmap(default=str(icon))
-                ui.window_icon=install(root,icon)
-                root.aldlai_window_icon=ui.window_icon
-                root.title('OBD1and2 · OBD-I ALDL · '+__version__)
-                ttk.Button(ui.sidebar,text='OBD-II / RAV4',command=lambda:(change('obd2'),ui.close())).pack(side='bottom',fill='x',padx=10,pady=6)
-            else:
-                from obd1and2.ui import OBD2Display
-                ui=OBD2Display(root,on_mode=change,offline=offline)
-            root.mainloop()
-        except Exception as exc:
-            messagebox.showerror('OBD1and2',str(exc),parent=root);root.destroy()
-        mode=next_mode[0] if next_mode else None
+    from obd1and2.application import Application
+    root=tk.Tk()
+    application=Application(root,mode=mode,offline=offline)
+    root.mainloop()
 
 
 def smoke_test(output):
@@ -68,6 +46,21 @@ def smoke_test(output):
                 assert newest_recording(folder)[1][('7E8',12)]['value']==1500
                 ui.close();root.mainloop()
                 report.update(ok=True,ui_pages=7,log_round_trip=True,graceful_close=True,parser=True)
+            # Exercise both systems in the same native window without opening USB.
+            with patch('g2500_aldl.storage.application_directory',return_value=folder),patch('obd1and2.session.application_directory',return_value=folder),patch('obd1and2.ui.application_directory',return_value=folder):
+                import time
+                from obd1and2.application import Application,ALDLDisplay
+                root=tk.Tk();app=Application(root,mode='obd1',offline=True)
+                assert isinstance(app.ui,ALDLDisplay)
+                assert app.ui.aldl_chooser.year_list.get_children()
+                window=root.winfo_id();app.configure('obd2')
+                deadline=time.monotonic()+5
+                while app.transitioning and time.monotonic()<deadline:root.update();time.sleep(.01)
+                assert not app.transitioning
+                assert isinstance(app.ui,OBD2Display) and root.winfo_id()==window
+                assert app.ui.page=='Config'
+                app.ui.close();root.mainloop()
+                report.update(unified_config=True,aldl_vehicle_chooser=True,same_window_switch=True)
     except Exception:
         import traceback
         report['error']=traceback.format_exc()

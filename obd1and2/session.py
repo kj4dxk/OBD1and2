@@ -18,7 +18,7 @@ def config_path():return application_directory()/'OBD1and2.toml'
 def load_config(path=None):
     import tomllib
     path=Path(path or config_path())
-    if not path.exists():return dict(mode='obd2',vehicle='2015 Toyota RAV4',baudrate=115200)
+    if not path.exists():return dict(mode='obd1',vehicle='OBD-II vehicle',baudrate=115200)
     with path.open('rb') as stream:return tomllib.load(stream)['application']
 
 
