@@ -1,5 +1,9 @@
 # Release notes
 
+## 2026.12.01.0951
+
+- Increased the SVG outer stroke from 3 to 9 units (3×). Verified visible thickness with actual 24px/32px comparisons; regenerated all ICO sizes and PNG.
+
 ## 2026.12.01.0938
 
 - Replaced the raster-wrapper SVG with an original editable vector engine drawing.

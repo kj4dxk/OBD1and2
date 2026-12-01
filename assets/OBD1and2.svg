@@ -1,7 +1,7 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 256 256">
   <title>OBD1and2 yellow engine</title>
-  <desc>Text-free engine silhouette with black block details. Outer outline: 3 units, three times the previous approximately 1-unit raster outline.</desc>
-  <path id="engine-outline" fill="#ffff00" stroke="#000000" stroke-width="3" stroke-linejoin="round" d="
+  <desc>Text-free engine silhouette with black block details. Outer outline: 9 units, three times the previous 3-unit vector outline; remains visible at taskbar sizes.</desc>
+  <path id="engine-outline" fill="#ffff00" stroke="#000000" stroke-width="9" stroke-linejoin="round" d="
     M 84 42 H 166 Q 178 42 178 54 V 58 Q 178 70 166 70
     H 144 V 82 H 172 Q 179 82 184 88 L 202 108 H 210
     Q 220 108 220 118 V 134 H 228 V 128 Q 228 116 240 116
