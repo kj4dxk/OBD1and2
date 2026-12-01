@@ -1,1 +1,23 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 256 256"><image href="OBD1and2.png" width="256" height="256"/></svg>
+<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 256 256">
+  <title>OBD1and2 yellow engine</title>
+  <desc>Text-free engine silhouette with black block details. Outer outline: 3 units, three times the previous approximately 1-unit raster outline.</desc>
+  <path id="engine-outline" fill="#ffff00" stroke="#000000" stroke-width="3" stroke-linejoin="round" d="
+    M 84 42 H 166 Q 178 42 178 54 V 58 Q 178 70 166 70
+    H 144 V 82 H 172 Q 179 82 184 88 L 202 108 H 210
+    Q 220 108 220 118 V 134 H 228 V 128 Q 228 116 240 116
+    Q 248 116 250 136 Q 256 170 248 198 Q 244 208 234 208
+    Q 226 208 226 198 V 188 H 218 V 214 Q 218 224 208 224
+    H 70 L 55 208 H 46 Q 36 208 36 198 V 174 H 28 V 190
+    Q 28 198 20 198 H 16 Q 8 198 8 190 V 122 Q 8 114 16 114
+    H 20 Q 28 114 28 122 V 144 H 36 V 120 Q 36 108 48 108
+    H 54 L 74 86 Q 78 82 84 82 H 108 V 70 H 84
+    Q 72 70 72 58 V 54 Q 72 42 84 42 Z"/>
+  <g fill="none" stroke="#000000" stroke-width="6" stroke-linecap="round" stroke-linejoin="round">
+    <path id="valve-cover" d="M 67 122 L 84 104 H 174 L 191 122 H 198 Q 205 122 205 132 V 139 Q 205 146 198 146 H 62 Q 55 146 55 139 V 132 Q 55 122 67 122 Z"/>
+    <path id="block-ribs" d="M 94 185 L 123 156 M 142 185 L 171 156"/>
+    <path id="crankcase-seam" d="M 50 198 H 94 L 103 207 H 165 L 175 198 H 209"/>
+  </g>
+  <g fill="#000000">
+    <circle cx="70" cy="137" r="3.5"/><circle cx="130" cy="137" r="3.5"/><circle cx="190" cy="137" r="3.5"/>
+  </g>
+</svg>

@@ -27,4 +27,6 @@ and [WM_GETICON](https://learn.microsoft.com/en-us/windows/win32/winmsg/wm-getic
 
 ## OBD1and2 icon
 
-OBD1and2 uses the same engine silhouette in yellow, with black mechanical detail lines and no lettering. `obd1and2-engine-source.png` is the generated transparent source; `packaging/render_icon.py` exports the PNG and ten ICO sizes.
+OBD1and2 uses the same engine silhouette in yellow, with black mechanical detail lines and no lettering. `OBD1and2.svg` is the authoritative original vector drawing: paths and circles, with no embedded raster or text elements. Its black outer stroke is 3 SVG units, 3× the previous approximately 1-unit raster outline. The old `obd1and2-engine-source.png` is retained only as historical reference.
+
+Install `packaging/requirements-icons.txt`, then run `python packaging/render_icon.py` to regenerate `OBD1and2.png` and `OBD1and2.ico`. Each native ICO size is rendered from the SVG at 4× resolution and downsampled once. The ICO includes 16, 20, 24, 32, 40, 48, 64, 96, 128 and 256 pixels. Icon-rendering dependencies are development tools, not application runtime requirements.

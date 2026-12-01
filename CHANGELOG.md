@@ -1,5 +1,11 @@
 # Release notes
 
+## 2026.12.01.0938
+
+- Replaced the raster-wrapper SVG with an original editable vector engine drawing.
+- Tripled the outer black outline to 3 SVG units; retained yellow fill, black block details and no lettering.
+- Regenerated PNG and all ten native Windows ICO sizes from SVG, with a documented reproducible renderer.
+
 ## 2026.12.01.0936
 
 - FTDI-without-ECU-data status now says "USB FTDI connected" and separately waits for valid ECU frames. COM uses "COM adapter open". Adapter access no longer implies an ECU connection.
