@@ -41,7 +41,10 @@ def smoke_test(output):
             resources=Path(__file__).resolve().parents[1]
             if report['frozen']:
                 report['build']=json.loads((resources/'build-info.json').read_text(encoding='utf-8'))
-                assert (resources/'python311.dll').is_file()
+                runtime = f'python{sys.version_info.major}{sys.version_info.minor}.dll'
+                assert (resources / runtime).is_file(), runtime
+                assert report['build']['python'] == sys.version.split()[0]
+                assert report['build']['version'] == __version__
                 assert (resources/'third_party_licenses/pyserial-LICENSE.txt').is_file()
             for name in ('research/A179.DS','research/A058.DS',
                          'assets/ALDLai.ico','assets/ALDLai.png',
