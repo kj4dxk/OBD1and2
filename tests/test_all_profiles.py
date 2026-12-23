@@ -144,6 +144,7 @@ class AllProfilesTests(unittest.TestCase):
                     shown=[ui.canvas.itemcget(i,'text') for i in ui.canvas.find_all() if ui.canvas.type(i)=='text']
                     self.assertNotIn('FAULT CODES',shown);self.assertNotIn('DTC',shown)
                     self.assertNotIn(ui.settings.title,shown)
+                    self.assertNotIn('PROMID', shown)
                     self.assertIn('RPM',shown);self.assertIn('00:00:00',shown)
                     self.assertFalse(ui.footer.winfo_manager())
                     self.assertIs(ui.logger,previous_logger);self.assertIs(ui.worker,previous_worker)
@@ -151,6 +152,8 @@ class AllProfilesTests(unittest.TestCase):
                         if ui.canvas.type(item)=='text':self.assertLessEqual(ui.canvas.bbox(item)[3],ui.canvas.winfo_height())
                     ui.show_dashboard();root.update_idletasks();ui.paint()
                     self.assertEqual(ui.footer.winfo_manager(),'pack')
+                    self.assertIn('PROMID', [ui.canvas.itemcget(i,'text') for i in ui.canvas.find_all()
+                                             if ui.canvas.type(i)=='text'])
                     self.assertIn('FAULT CODES',[ui.canvas.itemcget(i,'text') for i in ui.canvas.find_all() if ui.canvas.type(i)=='text'])
                 previous=ui.logger
                 a=next(a for a in APPLICATIONS if 'G2500 Vandura' in a.description)

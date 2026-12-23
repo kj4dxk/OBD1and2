@@ -1,5 +1,9 @@
 # Release notes
 
+## 2026.12.22.2346
+
+- Hide the ALDL PROM ID and OBD-II ECU selector in Focused. Dashboard keeps both and the selected ECU is preserved.
+
 ## 2026.12.22.2343
 
 ### OBD-I · Maps → ALDL

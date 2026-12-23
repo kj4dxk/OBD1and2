@@ -57,6 +57,8 @@ class DashboardColorTests(unittest.TestCase):
                     with patch.object(ui,'text',wraps=ui.text) as text:
                         ui.paint()
                     self.assertEqual([entry[6] for entry in ui.history],colors)
+                    labels = [call.args[2] for call in text.call_args_list]
+                    self.assertEqual('PROMID' in labels, page == 'Dashboard')
                     # Rendering must use the persisted sample color, not the
                     # newest increment for every historical value.
                     fills=[call.kwargs.get('color') for call in text.call_args_list]

@@ -25,6 +25,12 @@ class UnifiedApplicationTests(unittest.TestCase):
                     self.assertIsInstance(app.ui,OBD2Display)
                     self.assertEqual(app.ui.page,'Config')
                     self.assertIsNone(app.ui.worker)
+                    app.ui.ecu = '7E8'
+                    app.ui.show('Focused')
+                    self.assertFalse(app.ui.ecu_bar.winfo_manager())
+                    app.ui.show('Dashboard')
+                    self.assertIs(app.ui.pages['Dashboard'].pack_slaves()[0], app.ui.ecu_bar)
+                    self.assertEqual(app.ui.ecu, '7E8')
                     previous=app.ui;app.configure('obd1')
                     deadline=time.monotonic()+5
                     while app.transitioning and time.monotonic()<deadline:root.update();time.sleep(.01)

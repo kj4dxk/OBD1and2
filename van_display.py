@@ -547,7 +547,10 @@ class VanDisplay:
         references=sensor_references(self.settings.decoder,self.settings.vehicle,self.latest_snapshot)
         names=sensor_names(self.settings.decoder)
         focused=getattr(self,'active_page','Dashboard')=='Focused'
-        if focused:rows=[r for r in rows if r[0]!='dtc' and not (r[0]=='section' and r[1]=='FAULT CODES')]
+        if focused:
+            rows = [r for r in rows if r[0] != 'dtc'
+                    and not (r[0] == 'section' and r[1] == 'FAULT CODES')
+                    and not (r[0] == 'data' and names[r[3]] == 'PROMID')]
         top,bottom=(8 if focused else 77),12
         dtc = self.history[0][2][-1] if self.history else 'Waiting for data'
         # Reserve enough height for every fault description, including a full bitmap.

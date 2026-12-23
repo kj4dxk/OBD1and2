@@ -147,8 +147,12 @@ class OBD2Display:
     def show(self,name):
         for frame in set(self.pages.values()):frame.pack_forget()
         self.pages[name].pack(fill='both',expand=True);self.page=name
-        if name=='Focused':self.header.pack_forget();self.footer.pack_forget();self.dtc_label.pack_forget()
+        if name == 'Focused':
+            for widget in (self.header, self.footer, self.dtc_label, self.ecu_bar):
+                widget.pack_forget()
         else:
+            if not self.ecu_bar.winfo_manager():
+                self.ecu_bar.pack(fill='x', before=self.pages['Dashboard'].pack_slaves()[0])
             if not self.header.winfo_manager():self.header.pack(fill='x',padx=10,pady=8,before=self.host)
             if not self.footer.winfo_manager():self.footer.pack(fill='x',padx=8,pady=6)
             if not self.dtc_label.winfo_manager():self.dtc_label.pack(fill='x',padx=8,pady=6,before=self.table.master)
