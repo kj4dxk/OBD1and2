@@ -70,6 +70,24 @@ class StreamTests(unittest.TestCase):
         a.observe(frame(standard='winaldl'),46)
         self.assertIsNone(a.last)
 
+    def test_session_ref_counts_outlive_window_and_exclude_stops(self):
+        for standard in ('a179', 'a058'):
+            a = StreamAnalysis()
+            for i in range(31):
+                a.observe(frame(ref=i == 0, rpm=975, standard=standard), 1.3*i)
+            self.assertFalse(any(on for _, on in a.refs))
+            before = a.read()[-1]
+            a.observe(frame(ref=True, rpm=1000, standard=standard), 60)
+            self.assertEqual(before, {1: (1,31)})
+            self.assertEqual(list(a.refs), [(2,True)])
+            a.observe(frame(ref=True, rpm=0, standard=standard), 61.3)
+            self.assertFalse(a.refs)
+            self.assertEqual(a.ref_counts, {1: (1,31), 2: (1,1)})
+            a.observe(frame(prom=2, standard=standard), 62.6)
+            self.assertEqual(a.ref_counts, {1: (0,1)})
+            a.reset()
+            self.assertFalse(a.ref_counts)
+
     def test_view_and_reconnect(self):
         root = tk.Tk()
         root.withdraw()
@@ -85,7 +103,7 @@ class StreamTests(unittest.TestCase):
                     view.refresh()
                     text = ' '.join(view.canvas.itemcget(i,'text') for i in view.canvas.find_all()
                                     if view.canvas.type(i)=='text')
-                    for token in ('5.00/s','50%', 'SCALED_TPS','+675.00','n=1'):
+                    for token in ('5.00/s','50%', 'Session', '50.0%  1/2', 'SCALED_TPS','+675.00','n=1'):
                         self.assertIn(token,text)
                     view.choose('O2')
                     view.choose('ALDL')

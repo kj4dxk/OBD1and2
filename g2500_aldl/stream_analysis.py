@@ -65,6 +65,7 @@ class StreamAnalysis:
         self.last = self.rate = self.updated = None
         self.refs.clear()
         self.cells = {}
+        self.ref_counts = {}
 
     def observe(self, snapshot, received):
         raw = getattr(snapshot, 'raw', ())
@@ -79,7 +80,7 @@ class StreamAnalysis:
             if (not old or old.key != key or not old.rpm or not snapshot.rpm or
                     not 0.5*period <= received-old.received <= 1.6*period):
                 if not old or old.key != key:
-                    self.cells = {}
+                    self._clear()
                 self.rate = None
                 self.refs.clear()
                 old = None
@@ -90,7 +91,11 @@ class StreamAnalysis:
             self.updated = None
             if not snapshot.rpm:
                 return
-            self.refs.append((snapshot.rpm // REF_WIDTH, bool(raw[0] & 4)))
+            band_id = snapshot.rpm // REF_WIDTH
+            asserted = bool(raw[0] & 4)
+            self.refs.append((band_id, asserted))
+            high, total = self.ref_counts.get(band_id, (0, 0))
+            self.ref_counts[band_id] = high + asserted, total + 1
             if old:
                 elapsed = times[19] - old.times[19]
                 self.rate = ((raw[19] - old.raw[19]) & 255) / elapsed
@@ -106,4 +111,5 @@ class StreamAnalysis:
 
     def read(self):
         with self.lock:
-            return self.last, self.rate, tuple(self.refs), self.cells.copy(), self.updated
+            return (self.last, self.rate, tuple(self.refs), self.cells.copy(),
+                    self.updated, self.ref_counts.copy())

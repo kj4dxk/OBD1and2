@@ -31,7 +31,6 @@ Nominal circles remain reference conditions, not sample-specific states.
 DRP 60S: set-sample count / received-sample count over the preceding 60 seconds.
 Startup uses available samples until a full minute is collected. Every historical
 column stores the percentage calculated at that time. Not ignition firing rate
-or a missed-spark percentage. Nominal46.7-100% is the observed full-window range
-in 20261128_200510_LOG.txt, excluding shutdown samples from elapsed518 seconds.
-It is an empirical reference, not a diagnostic limit. Raw logs preserve the bits
+or a missed-spark percentage. No fixed nominal range is assumed. A low bit can be normal.
+Raw logs preserve the bits
 and sample times needed to reconstruct this metric; WinALDL log schema unchanged.

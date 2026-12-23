@@ -6,7 +6,7 @@ from .stream_analysis import ASDU, REF_WIDTH, WINDOW
 
 
 def draw_stream(view):
-    frame, rate, refs, cells, updated = view.store.stream.read()
+    frame, rate, refs, cells, updated, counts = view.store.stream.read()
     c = view.canvas
     c.delete('all')
     view.legend.pack_forget()
@@ -58,17 +58,24 @@ def draw_stream(view):
                   green if n else dim, 12, 'center')
             label(x+step/2, y+11, (f'C{i*4+j}  ' if asdu else '')+f'n={n}',dim,9,'center')
     label(12, 338, 'Session mean • stable closed loop • one frame delayed', dim, 10)
-    title(376, f'REF activity by RPM   /   last {WINDOW} running frames')
-    y = 409
-    for band in sorted({x for x,_ in refs}):
+    title(376, 'Reference activity by RPM   /   running frames')
+    label(12,409,'RPM',dim,10)
+    label(135,409,f'Last {WINDOW} frames',dim,10)
+    label(width-12,409,'Session   %   high/total',dim,10,'e')
+    y = 435
+    for band, (high, total) in sorted(counts.items()):
         samples = [on for x,on in refs if x == band]
-        fraction = sum(samples)/len(samples)
-        label(12,y,f'{band*REF_WIDTH}–{(band+1)*REF_WIDTH-1}')
-        c.create_rectangle(140,y-5,width-175,y+5,fill='#233846',outline='')
-        c.create_rectangle(140,y-5,140+(width-315)*fraction,y+5,fill=green,outline='')
-        label(width-12,y,f'{fraction:.0%}  {sum(samples)}/{len(samples)}',anchor='e')
+        recent = f'{sum(samples)/len(samples):.1%}  {sum(samples)}/{len(samples)}' if samples else '—'
+        fraction = high/total
+        label(12,y,f'{max(1,band*REF_WIDTH)}–{(band+1)*REF_WIDTH-1}')
+        label(135,y,recent)
+        start, end = 303, width-245
+        c.create_rectangle(start,y-5,end,y+5,fill='#233846',outline='')
+        if high:
+            c.create_rectangle(start,y-5,start+(end-start)*fraction,y+5,fill=green,outline='')
+        label(width-12,y,f'{fraction:.1%}  {high}/{total}',anchor='e')
         y += 26
-    label(12,y,'Sampled MW2 bit 2 • not a count of missed sparks',dim,10)
+    label(12,y,'MW2 bit 2 can be low during normal operation.',dim,10)
     title(y+37,'Word timing   /   estimated from next sync, before USB delay')
     y += 72
     label(12,y,'Word   Field             Raw      vs MAP      Before RX',dim,10)

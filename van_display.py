@@ -524,7 +524,7 @@ class VanDisplay:
                 full=self.settings.decoder.definitions[0][register][bit].replace('_',' ')
             rows.append(('flag',f'{register} b{bit}',full_label(full),len(SENSORS)+i,register,bit))
             if (register,bit)==('MW2',2):
-                rows.append(('derived','MW2 b2 60s','Reference Pulse Set - Last 60 Seconds',-1))
+                rows.append(('derived','MW2 b2 60s','Reference Activity - Last 60 Seconds',-1))
         return group_rpm_rows(group_voltage_rows(rows))
 
     def paint(self):
@@ -607,7 +607,7 @@ class VanDisplay:
                 unused=row[0]=='flag' and any(term in row[2].casefold() for term in ('not used','unused'))
                 if unused:nominal=''
                 elif row[0]=='data':nominal=references[names[value_row]]
-                elif row[0]=='derived':nominal='' if self.settings.decoder.profile=='1227747' else '46.7-100 %'
+                elif row[0]=='derived':nominal=''
                 elif legacy:nominal=flag_reference(self.settings.decoder.definitions[0][row[4]][row[5]])
                 else:nominal=FLAG_NOMINALS[value_row-len(SENSORS)]
                 mirror_nominal=not unused and row[0]=='flag' and bool(self.history)

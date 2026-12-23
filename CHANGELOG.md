@@ -1,7 +1,9 @@
 # Release notes
 
-## 2026.12.22.2346
+## 2026.12.22.2356
 
+- Compare REF assertion percentages and high/total counts by 500 RPM band for the last 30 running frames and the full session in Maps → ALDL.
+- Keep the instantaneous REF bit and 60-second Reference Activity on Dashboard. Remove the nominal range derived from one recording.
 - Hide the ALDL PROM ID and OBD-II ECU selector in Focused. Dashboard keeps both and the selected ECU is preserved.
 
 ## 2026.12.22.2343
