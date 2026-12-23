@@ -36,8 +36,12 @@ def format_value(record):
 
 
 class OBD2Display:
-    def __init__(self,root,on_mode=None,offline=False,auto_connect=True):
+    def __init__(self,root,on_mode=None,offline=False,auto_connect=True,database=None):
         self.root=root;self.on_mode=on_mode;self.settings=load_config();self.stop=threading.Event()
+        if database is None:
+            from .archive import ArchiveService
+            database=ArchiveService(application_directory()/'OBD1and2-database'/'diagnostics.sqlite3',log_roots=(application_directory(),))
+        self.database=database
         self.events=queue.Queue();self.worker=None;self.session=None;self.closing=False;self.page='Dashboard'
         from .mqtt import Publisher
         self.mqtt=Publisher(application_directory()/'OBD1and2-mqtt.json',self.settings.get('vehicle','OBD-II'),
@@ -60,7 +64,7 @@ class OBD2Display:
         style.configure('Treeview',background='#050909',fieldbackground='#050909',foreground=GREEN,rowheight=pixels(root,48),font=('Segoe UI',11))
         style.configure('Treeview.Heading',background='#333333',foreground='white',font=('Segoe UI',11,'bold'))
         self.sidebar=ttk.Frame(root,padding=8);self.sidebar.pack(side='left',fill='y')
-        for name in ('Config','Dashboard','Focused','Gauges','Maps','Log','Specification'):
+        for name in ('Config','Dashboard','Focused','Gauges','Maps','Log','Database','Specification'):
             ttk.Button(self.sidebar,text=name,command=lambda n=name:self.show(n)).pack(fill='x',pady=3)
         self.content=ttk.Frame(root);self.content.pack(side='left',fill='both',expand=True)
         self.header=ttk.Label(self.content,text=self.status,wraplength=700,font=('Segoe UI',11));self.header.pack(fill='x',padx=10,pady=8)
@@ -69,6 +73,9 @@ class OBD2Display:
         self.footer=ttk.Label(self.content,text='',wraplength=700,font=('Segoe UI',10));self.footer.pack(fill='x',padx=8,pady=6)
         self.footer.bind('<Button-1>',lambda e:self.open_log_folder())
         self.pages={};self.build_config();self.build_table();self.build_gauges();self.build_log()
+        from .archive_ui import DatabasePage
+        self.pages['Database']=DatabasePage(self.host,self.database,
+            recording_path=lambda:self.session.log.path if self.session and self.session.log.path else self.saved_path)
         self.maps=ObservedMaps(application_directory()/'OBD2-maps'/re.sub(r'[^A-Za-z0-9_-]+','_',self.settings.get('vehicle','OBD-II')),'obd2')
         self.map_view=MapView(self.host,self.maps);self.map_view.buttons['IAC'].pack_forget()
         self.map_view.buttons['BLM'].configure(text='LTFT B1');self.map_view.buttons['INT'].configure(text='STFT B1')
@@ -320,6 +327,8 @@ class OBD2Display:
             if timer is not None:self.root.after_cancel(timer)
         def finish():
             if (self.worker and self.worker.is_alive()) or not self.maps.done.is_set():self.root.after(100,finish);return
+            if not self.database.done.is_set():
+                self.database.request_close();self.root.after(100,finish);return
             if mode and self.on_mode:self.on_mode(mode)
             if self.window_icon:self.window_icon.close()
             callback=getattr(self,'on_closed',None)

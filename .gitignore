@@ -33,3 +33,7 @@ OBD1and2-mqtt.json
 OBD2_*_LOG.jsonl
 OBD2-maps/
 OBD1and2-ALDL/
+OBD1and2-database/
+*.sqlite3
+*.sqlite3-wal
+*.sqlite3-shm

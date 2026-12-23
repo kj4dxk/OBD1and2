@@ -1,5 +1,13 @@
 # Release notes
 
+## 2026.12.23.1102
+
+- Added a separate SQLite diagnostic archive that imports ALDL text logs and OBD-II JSONL captures and follows new complete rows in the background. Existing raw logs, maps, acquisition and MQTT behavior remain in place.
+- Added a Database page for historical reports, timestamped user notes, provenance and conservative engine-stop/RPM-dip/power-down observations. Notes have a separate recovery journal; historical inferences remain distinct from driver reports.
+- Preserved source artifacts and revisions, exact sample links, timing-quality flags and unresolved decoding. Imports tolerate incomplete tails, retain malformed rows, deduplicate exact session copies and preserve rewritten source generations.
+- Added optional store-and-forward for existing raw captures, decoder sidecars, the note journal and verified SQLite backups. A durable local outbox survives offline operation/restarts and retries independently of acquisition; interrupted uploads preserve the last complete remote file.
+- Verified importer restart/retry behavior and isolation from raw logging failures; packaged tests exercise the added database and annotations.
+
 ## 2026.12.22.2356
 
 - Compare REF assertion percentages and high/total counts by 500 RPM band for the last 30 running frames and the full session in Maps → ALDL.

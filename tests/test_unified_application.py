@@ -38,16 +38,20 @@ class UnifiedApplicationTests(unittest.TestCase):
                     self.assertTrue(previous.stop.is_set())
                     self.assertTrue(previous.maps.done.is_set())
                     self.assertIsInstance(app.ui,ALDLDisplay)
+                    self.assertIn('Database',app.ui.nav_buttons)
                     self.assertEqual(root.winfo_id(),window)
                     self.assertEqual(app.ui.active_page,'Config')
                     self.assertTrue(app.ui.aldl_chooser.year_list.get_children())
                     self.assertTrue(app.ui.aldl_chooser.ecu_list.get_children())
+                    app.ui.show_database()
+                    self.assertEqual(app.ui.active_page,'Database')
                     # Browsing a different system never changes the saved selection.
                     self.assertEqual(load_config()['mode'],'obd2')
                     app.configure('obd2')
                     deadline=time.monotonic()+5
                     while app.transitioning and time.monotonic()<deadline:root.update();time.sleep(.01)
                     self.assertIsInstance(app.ui,OBD2Display)
+                    self.assertIn('Database',app.ui.pages)
                     self.assertEqual(root.winfo_id(),window)
                     self.assertFalse(errors,errors)
                 finally:

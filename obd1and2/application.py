@@ -49,15 +49,20 @@ class Application:
     def open(self,mode,connect=False):
         if mode not in ('obd1','obd2'):raise ValueError('Unknown diagnostic system')
         self.mode=mode
+        from g2500_aldl.storage import application_directory
+        from .archive import ArchiveService
+        base=application_directory()
+        database=ArchiveService(base/'OBD1and2-database'/'diagnostics.sqlite3',
+                                log_roots=(base/'OBD1and2-ALDL',base))
         if mode=='obd1':
             from g2500_aldl.selection import selection_required
             from g2500_aldl.storage import application_directory
             self.ui=ALDLDisplay(self.root,self.configure,offline=self.offline,
                 setup_only=not connect or selection_required(),
-                log_directory=application_directory()/'OBD1and2-ALDL')
+                log_directory=application_directory()/'OBD1and2-ALDL',database=database)
         else:
             from .ui import OBD2Display
-            self.ui=OBD2Display(self.root,on_mode=self.configure,offline=self.offline,auto_connect=connect)
+            self.ui=OBD2Display(self.root,on_mode=self.configure,offline=self.offline,auto_connect=connect,database=database)
         self.transitioning=False
 
     def configure(self,mode,connect=False):

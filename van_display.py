@@ -309,8 +309,9 @@ def receive(stop, messages, logger, mqtt=None, settings=None,maps=None):
 
 
 class VanDisplay:
-    def __init__(self, root, settings=None, offline=False, log_directory=None,setup_only=False):
+    def __init__(self, root, settings=None, offline=False, log_directory=None,setup_only=False,database=None):
         self.root = root
+        self.database = database
         from pathlib import Path
         icon=Path(__file__).resolve().parent/'assets'/'ALDLai.ico'
         self.icon_error=None
@@ -354,9 +355,9 @@ class VanDisplay:
         self.menu_button.lift()
         self.nav_buttons={};self.nav_indicators={}
         self.nav_rows={}
-        self.nav_icons={'Dashboard':'\ue80f','Focused':'\ue71d','Gauges':'\ue9d9','Maps':'\ue80a','Log':'\ue8a5','Config':'\ue713','Specification':'\ue8a5','Clear Faults':'\ue7ba'}
+        self.nav_icons={'Dashboard':'\ue80f','Focused':'\ue71d','Gauges':'\ue9d9','Maps':'\ue80a','Log':'\ue8a5','Database':'\ue8f1','Config':'\ue713','Specification':'\ue8a5','Clear Faults':'\ue7ba'}
         for name,command in [('Config',self.configure_vehicle),('Dashboard',self.show_dashboard),('Focused',self.show_focused),('Gauges',self.show_gauges),('Maps',self.show_maps),
-                             ('Log',self.show_log),('Specification',self.open_specification),('Clear Faults',self.clear_faults)]:
+                             ('Log',self.show_log),*([('Database',self.show_database)] if self.database is not None else []),('Specification',self.open_specification),('Clear Faults',self.clear_faults)]:
             row=tk.Frame(self.sidebar,bg='#202020',height=self.touch_target);row.pack(fill='x',padx=8,pady=3)
             row.pack_propagate(False)
             self.nav_rows[name]=row
@@ -917,6 +918,8 @@ class VanDisplay:
 
     def close(self):
         if self.closing:return
+        pulse=getattr(getattr(self,'config_view',None),'save_pulse',None)
+        if pulse is not None:pulse.stop()
         if getattr(self,'poll_timer',None):self.root.after_cancel(self.poll_timer)
         self.closing=True;self.stop.set();self.status='Disconnecting adapter...';self.paint()
         self.adapter_stop.set()
@@ -929,6 +932,10 @@ class VanDisplay:
             self.logger.request_close()
             self.maps.request_close()
             if self.logger.done.is_set() and self.maps.done.is_set() and (self.mqtt is None or self.mqtt.done.is_set()):
+                if self.database is not None and not self.database.done.is_set():
+                    self.database.request_close()
+                    self.root.after(50,self.await_close)
+                    return
                 if getattr(self,'restart_settings',None) is not None:
                     root=self.root;settings=self.restart_settings
                     collapsed=self.sidebar_collapsed
@@ -1039,6 +1046,14 @@ class VanDisplay:
                 button.pack(fill='both',expand=True);self.log_buttons.append(button)
             self.pages['Log']=frame
         self.refresh_log_page();self.show_page('Log')
+
+    def show_database(self):
+        if self.database is None:return
+        if 'Database' not in self.pages:
+            from obd1and2.archive_ui import DatabasePage
+            self.pages['Database']=DatabasePage(self.view_host,self.database,
+                recording_path=lambda:self.logger.status().get('path') or (self.recorded_history.path if self.recorded_history else None))
+        self.show_page('Database')
 
     def refresh_log_page(self):
         from g2500_aldl.logging_io import most_recent_log

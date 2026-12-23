@@ -6,7 +6,7 @@
 
 [Release notes, portable ZIP, source and checksums](https://github.com/kj4dxk/OBD1and2/releases/latest).
 
-Current version: **2026.12.22.2356**.
+Current version: **2026.12.23.1102**.
 
 Windows diagnostics for **OBD-I GM ALDL** and **generic OBD-II through OBDLink**.
 
@@ -29,6 +29,10 @@ See [ALDL timing, O2 crossing rate, rolling and session REF activity by RPM and 
 4. **Dashboard** shows discovered parameters and marching history. **Focused** omits status/log headings. Each responding ECU has its own selector and each PID its own age; saved/stale values are gray.
 
 5. **Gauges**, **Maps**, and **Log** reuse ALDLai components. Log opens the current file, its folder, or a copyable path. Closing the window stops polling, flushes the log and releases the adapter.
+
+6. **Database** adds a separate searchable SQLite archive and timestamped annotations. It imports ALDL/OBD-II recordings in the background and follows new log rows while the app runs. Raw logs and existing maps remain in their original formats. See [database and annotation details](docs/Annotated-Database.md).
+
+7. **Database → Store and forward** can archive raw files and consistent annotated-database backups to a network folder. Offline work stays in a durable local queue and retries when the destination returns; acquisition continues locally.
 
 **One Config flow for both systems:** choose **OBD-I · GM ALDL** or **OBD-II · OBDLink** at the top of Config. ALDL shows the complete year, engine, application/ECU and cable chooser; OBD-II shows vehicle label, adapter and UART baud. Both USB/D2XX and COM routes are listed without opening adapters. A general FT232R cable is visible even when its USB description does not contain OBDLink. Choosing a system alone does not save it or connect. **Save and connect** persists that system. New installs begin with ALDL Config; upgrades show the shared chooser once.
 
@@ -69,6 +73,7 @@ Files are relative to the EXE or repository when running source:
 - `OBD2-maps/`: observed OBD-II maps.
 
 - `OBD1and2-ALDL/`: independent ALDL configuration, profiles, logs and maps.
+- `OBD1and2-database/`: additional local SQLite archive, recoverable annotation journal and optional network-forwarding queue/settings; excluded from releases and Git.
 
 - Optional `OBD1and2-mqtt.json`: host/port/username/password using the inherited MQTTConfig schema. Discovery/state topics begin `obd1and2/`. Non-retained `PRESS` to `obd1and2/command/close` closes the OBD-II display when MQTT is configured.
 
