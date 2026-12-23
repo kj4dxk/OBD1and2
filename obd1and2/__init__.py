@@ -1,2 +1,2 @@
 """OBD1and2: preserved ALDL support plus request/response OBD-II acquisition."""
-__version__='2026.12.01.0951'
+from g2500_aldl import __version__ as __version__
