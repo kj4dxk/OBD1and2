@@ -6,7 +6,7 @@
 
 [Release notes, portable ZIP, source and checksums](https://github.com/kj4dxk/OBD1and2/releases/latest).
 
-Current version: **2026.12.01.0951**.
+Current version: **2026.12.22.2340**.
 
 Windows diagnostics for **OBD-I GM ALDL** and **generic OBD-II through OBDLink**.
 
@@ -15,6 +15,8 @@ Independent source copy of [ALDLai](https://github.com/kj4dxk/ALDLai), preservin
 ![OBD1and2 dashboard with demonstration data](assets/OBD1and2-dashboard.png)
 
 *Example data for illustration; live vehicle communication depends on the selected adapter and vehicle.*
+
+See [ALDL timing, O2 crossing rate, REF activity and fuel learning](docs/ALDL-Stream.md) under **Maps → ALDL** for A058 and A179.
 
 ## Getting started
 

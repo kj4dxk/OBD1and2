@@ -1,5 +1,14 @@
 # Release notes
 
+## 2026.12.22.2340
+
+### OBD-I · Maps → ALDL
+
+- See O₂ crossings per second with 8-bit wrap handling and distributor REF activity by RPM over the last 30 running frames.
+- Inspect raw words and estimated acquisition times relative to MAP and frame receipt for A058 and A179.
+- Compare BLM corrections in a 4×4 session map. Stable closed-loop samples are paired across frames. Only A058 PROM 0x24F5 uses estimated ASDU boundaries and hysteresis. Other PROMs, including A179, use descriptive bins.
+- Existing saved maps, logs and OBD-II operation remain separate. No changes to ECU communication.
+
 ## 2026.12.01.0951
 
 - Increased the SVG outer stroke from 3 to 9 units (3×). Verified visible thickness with actual 24px/32px comparisons; regenerated all ICO sizes and PNG.

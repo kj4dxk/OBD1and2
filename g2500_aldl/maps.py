@@ -9,6 +9,7 @@ import tempfile
 import threading
 import time
 from collections import deque
+from .stream_analysis import StreamAnalysis
 from .recent_average import RecentAverages,weighted_value
 
 RPM_BINS=tuple(range(0,5001,250))
@@ -36,6 +37,7 @@ class ObservedMaps:
         self.directory=Path(directory);self.standard=standard;self.context=None
         self.tables={};self.updated={};self.error='';self.load_errors=[]
         self.lock=threading.Lock();self.dirty=set();self.wake=threading.Event()
+        self.stream = StreamAnalysis()
         self.reset_transients()
         self.stopping=threading.Event();self.done=threading.Event()
         try:
@@ -77,9 +79,14 @@ class ObservedMaps:
 
     def observe(self,snapshot,received,metrics=None):
         rpm=snapshot.rpm;pressure=snapshot.map_kpa
-        if rpm is None or pressure is None or not math.isfinite(rpm) or not math.isfinite(pressure):return
+        if rpm is None or pressure is None or not math.isfinite(rpm) or not math.isfinite(pressure):
+            self.stream.reset()
+            return
+        self.stream.observe(snapshot,received)
         if not (0<rpm<RPM_BINS[-1] and 0<=pressure<MAP_BINS[-1]):
-            self.reset_transients();return
+            self.recent=RecentAverages()
+            self._reset_iac()
+            return
         context=(snapshot.data_standard,int(snapshot.prom_id or 0))
         cell=f'{bisect.bisect_right(RPM_BINS,rpm)-1},{bisect.bisect_right(MAP_BINS,pressure)-1}'
         with self.lock:
@@ -105,6 +112,7 @@ class ObservedMaps:
         self.wake.set()
 
     def reset_transients(self):
+        self.stream.reset()
         self.recent=RecentAverages()
         self._reset_iac()
 

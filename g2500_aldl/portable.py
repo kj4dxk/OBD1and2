@@ -94,6 +94,11 @@ def smoke_test(output):
                 assert ui.pages['Maps'].winfo_manager()=='pack'
                 assert ui.maps.view('BLM')[1]
                 report['maps']=True
+                ui.pages['Maps'].buttons['ALDL'].invoke()
+                root.update_idletasks()
+                ui.paint()
+                assert ui.pages['Maps'].metric == 'ALDL'
+                report['aldl_stream_view'] = True
                 ui.pages['Maps'].buttons['IAC'].invoke();root.update_idletasks();ui.paint()
                 assert len(ui.pages['Maps'].iac_view.panels)==2
                 report['iac_maps']=True

@@ -20,11 +20,19 @@ class MapView(tk.Frame):
         self.rpm_warning=4000 if str(vehicle.get('year'))=='1992' and 'g2500' in str(vehicle.get('model','')).lower() and str(vehicle.get('engine','')).startswith('5.7') else None
         controls=tk.Frame(self,bg='#202020');controls.pack(fill='x')
         self.buttons={}
-        for metric in (*METRICS,'IAC','TPS'):
+        extra = ('ALDL',) if store.standard != 'obd2' else ()
+        for metric in (*METRICS,'IAC','TPS',*extra):
             button=tk.Button(controls,text=metric,command=lambda m=metric:self.choose(m),
                 bg='#333333',fg='#39ff14',activebackground='#39ff14',activeforeground='#050909',
-                font=('Segoe UI',14),padx=16,pady=14,relief='flat')
+                font=('Segoe UI',14),padx=7 if extra else 16,pady=14,relief='flat')
             button.pack(side='left',padx=3,pady=5);self.buttons[metric]=button
+        if extra:
+            def fit_controls(event):
+                compact = event.width < 700
+                for button in self.buttons.values():
+                    button.configure(padx=2 if compact else 7,
+                                     font=('Segoe UI', 10 if compact else 14))
+            controls.bind('<Configure>', fit_controls)
         self.info=tk.Label(self,bg='#050909',fg='#ffffff',anchor='w',justify='left',wraplength=700,font=('Segoe UI',11))
         self.info.pack(fill='x',padx=8,pady=6)
         self.legend=tk.Canvas(self,height=64,bg='#050909',highlightthickness=0)
@@ -42,7 +50,10 @@ class MapView(tk.Frame):
         self.canvas.bind('<MouseWheel>',lambda e:self.canvas.yview_scroll(-int(e.delta/120),'units'))
 
     def choose(self,metric):
-        self.metric=metric;self.refresh()
+        self.metric=metric
+        self.canvas.yview_moveto(0)
+        self.canvas.xview_moveto(0)
+        self.refresh()
 
     def refresh(self):
         if self.metric in ('IAC','TPS','O2'):
@@ -65,6 +76,12 @@ class MapView(tk.Frame):
         for view in (self.iac_view,self.tps_view,self.o2_view):
             if view is not None:view.pack_forget()
         if not self.area.winfo_manager():self.area.pack(fill='both',expand=True)
+        if self.metric == 'ALDL':
+            from .stream_view import draw_stream
+            for name,button in self.buttons.items():
+                button.configure(bg='#004080' if name==self.metric else '#333333')
+            draw_stream(self)
+            return
         if not self.legend.winfo_manager():self.legend.pack(fill='x',padx=8,before=self.area)
         key,cells,flashes=self.store.view(self.metric)
         trim=self.metric in ('INT','BLM')
