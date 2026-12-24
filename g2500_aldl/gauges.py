@@ -52,14 +52,16 @@ def reference_band(acronym,text):
     return low,high,condition+' '+text
 
 
-def draw(canvas,snapshot,status,status_color='#aaaaaa',temperature_reference='',readings_override=None,gauge_specs=None,stale_keys=(),nominal_references=None):
+def draw(canvas,snapshot,status,status_color='#aaaaaa',temperature_reference='',readings_override=None,gauge_specs=None,stale_keys=(),nominal_references=None,rpm_warning=None):
     """Fit all ten gauges to the available area; numeric insets retain overflow."""
     canvas.delete('all')
     w,h=canvas.winfo_width(),canvas.winfo_height()
     if w<100 or h<100:return
     canvas.create_text(14,18,text='Gauges',anchor='w',fill='#ffffff',font=('Segoe UI',-22,'bold'))
     canvas.create_text(14,43,text=status,anchor='w',width=max(50,w-28),fill=status_color,font=('Consolas',-14))
-    canvas.create_text(14,66,text='Green: conditioned reference   ·   Red: dial endpoints',anchor='w',fill='#cccccc',font=('Segoe UI',-14))
+    legend='Green: conditioned reference   ·   Red: dial endpoints'
+    if rpm_warning is not None:legend+=f' / RPM ≥ {rpm_warning:,.0f} warning (GM truck ref.)'
+    canvas.create_text(14,66,text=legend,anchor='w',fill='#cccccc',font=('Segoe UI',-14))
     specs=GAUGES if gauge_specs is None else gauge_specs
     top=90;gap=10
     # Choose the arrangement with the most readable minimum card dimension.
@@ -78,6 +80,7 @@ def draw(canvas,snapshot,status,status_color='#aaaaaa',temperature_reference='',
         value=values[acronym]
         color=('#0080ff' if value<.45 else '#ff9900') if acronym=='O2' and value is not None else '#39ff14'
         if acronym=='CT':color=temperature_color(value,temperature_reference)
+        if acronym=='RPM' and rpm_warning is not None and value is not None and value>=rpm_warning:color='#ff3030'
         if acronym in stale_keys:color='#888888'
         canvas.create_rectangle(x,y,x+cw,y+ch,fill='#101715',outline='#004080')
         font=max(17,min(27,int(min(cw/13,ch*.115))))
@@ -91,6 +94,10 @@ def draw(canvas,snapshot,status,status_color='#aaaaaa',temperature_reference='',
         arc(low,high,'#24403a')
         arc(low,low+(high-low)*.03,'#ef3030',tag='endpoint')
         arc(high-(high-low)*.03,high,'#ef3030',tag='endpoint')
+        if acronym=='RPM' and rpm_warning is not None and low<rpm_warning<high:
+            arc(rpm_warning,high,'#ef3030',tag='rpm_warning')
+            angle=math.radians(225-270*(rpm_warning-low)/(high-low))
+            canvas.create_text(cx+radius*1.16*math.cos(angle),cy-radius*1.16*math.sin(angle),text=f'{rpm_warning:g}',fill='#ff7777',font=('Consolas',-max(13,font-4)),tags=('rpm_warning_label',))
         reference=reference_band(acronym,references.get(acronym,''))
         if reference:
             a,b,label=reference
@@ -111,7 +118,9 @@ def draw(canvas,snapshot,status,status_color='#aaaaaa',temperature_reference='',
         canvas.create_oval(cx-4,cy-4,cx+4,cy+4,fill=color if value is not None else '#888888',outline='')
         for fraction in (0,.5,1):
             angle=math.radians(225-270*fraction)
-            canvas.create_text(cx+radius*.65*math.cos(angle),cy-radius*.65*math.sin(angle),text=f'{low+(high-low)*fraction:g}',fill='#dddddd',font=('Consolas',-max(13,font-4)))
+            tx,ty=(cx+radius*.65*math.cos(angle),cy-radius*.65*math.sin(angle))
+            if fraction in (0,1):tx,ty=cx+radius*.9*(-1 if fraction==0 else 1),cy+radius*.45
+            canvas.create_text(tx,ty,text=f'{low+(high-low)*fraction:g}',fill='#dddddd',font=('Consolas',-max(13,font-4)))
         caption=reference[2] if reference else 'Reference not established'
         canvas.create_text(cx,y+ch*.76,text=caption,width=cw-16,fill='#b2f7bd' if reference else '#999999',font=('Segoe UI',-max(13,font-3)),tags=('reference_label',))
         inset_y=y+ch*.90;inset_h=max(24,ch*.16)

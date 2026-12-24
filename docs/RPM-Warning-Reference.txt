@@ -3,13 +3,19 @@ RPM warning reference for the 1992 GMC G2500 5.7L map display
 A model-specific factory maximum RPM or calibrated rev limiter for this van
 has not been verified. Peak horsepower RPM is not an engine-speed limit.
 
-The map's thick red line is a 4,000 RPM Chevrolet truck tachometer WARNING
+The map's thick red line and tach gauge's red band from 4,000 RPM upward
+share the same 4,000 RPM Chevrolet truck tachometer WARNING
 REFERENCE, not a claim that the G-van has a verified 4,000 RPM rev limiter.
 The 1993 Chevrolet Blazer/Suburban Owner's Manual, printed pages 2-67 and
 2-68 (PDF pages 130 and 131), illustrates the tachometer red region starting
 at the 4 x 1000 mark and instructs the owner to avoid operation in the red area.
 This is an adjacent-year, different-body reference, explicitly identified in UI.
 It must not be presented as a measured safe mechanical limit for an aged engine.
+The tach scale continues to 6,000 RPM; the end of its scale is not a redline.
+The value and needle turn red at/above the warning reference when data is fresh.
+Other vehicle selections do not inherit this G2500-specific display choice.
+
+Rechecked December 23, 2026: a G-van-specific factory redline remains unverified.
 
 Primary GM manual scan:
 https://www.dezosmanuals.com/wp-content/uploads/2021/06/1993-Chevrolet-Suburban-Blazer.pdf

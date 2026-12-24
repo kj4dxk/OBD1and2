@@ -5,6 +5,7 @@ from .maps import RPM_BINS,MAP_BINS,METRICS,cell_value
 from .fuel_trim import correction_percent
 from .map_colors import SCALES,cell_colors,displayed_range
 from .map_legend import draw_legend
+from .rpm_reference import rpm_warning_reference
 
 
 def context_label(context):
@@ -17,7 +18,7 @@ class MapView(tk.Frame):
         super().__init__(parent,bg='#050909')
         self.store=store;self.metric='BLM'
         vehicle=vehicle or {}
-        self.rpm_warning=4000 if str(vehicle.get('year'))=='1992' and 'g2500' in str(vehicle.get('model','')).lower() and str(vehicle.get('engine','')).startswith('5.7') else None
+        self.rpm_warning=rpm_warning_reference(vehicle)
         controls=tk.Frame(self,bg='#202020');controls.pack(fill='x')
         self.buttons={}
         extra = ('ALDL',) if store.standard != 'obd2' else ()

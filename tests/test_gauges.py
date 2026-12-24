@@ -6,6 +6,7 @@ from unittest.mock import patch
 from g2500_aldl.gauges import readings,draw,GAUGES,reference_band,reference_labels
 from g2500_aldl.decoder import DecoderConfig,decode_frame
 from g2500_aldl.configuration import AppConfig,ensure_user_configuration
+from g2500_aldl.rpm_reference import rpm_warning_reference
 from van_display import VanDisplay
 
 class GaugeTests(unittest.TestCase):
@@ -24,6 +25,26 @@ class GaugeTests(unittest.TestCase):
         self.assertEqual(reference_band('RPM',refs['RPM'])[:2],(525,525))
         self.assertIn('stopped',reference_band('MAP',refs['MAP'])[2])
         self.assertIsNone(reference_band('IAC',refs['IAC']))
+
+    def test_tach_warning_is_scoped_and_starts_at_4000(self):
+        vehicle={'year':'1992','model':'GMC G2500 Vandura','engine':'5.7L'}
+        self.assertEqual(rpm_warning_reference(vehicle),4000)
+        for change in ({'year':'1991'},{'model':'GMC C1500'},{'engine':'5.0L'}):
+            self.assertIsNone(rpm_warning_reference({**vehicle,**change}))
+        root=tk.Tk();root.withdraw();canvas=tk.Canvas(root,width=1500,height=800);canvas.pack()
+        try:
+            root.deiconify();root.update()
+            draw(canvas,SimpleNamespace(sensors={'RPM':4225}),'Test',rpm_warning=4000)
+            warning=canvas.find_withtag('rpm_warning')
+            self.assertEqual(len(warning),1)
+            self.assertAlmostEqual(float(canvas.itemcget(warning[0],'extent')),90)
+            self.assertAlmostEqual(float(canvas.itemcget(warning[0],'start')),315)
+            reading=next(i for i in canvas.find_withtag('reading') if canvas.itemcget(i,'text')=='4225 RPM')
+            self.assertEqual(canvas.itemcget(reading,'fill'),'#ff3030')
+            draw(canvas,SimpleNamespace(sensors={'RPM':4225}),'Saved',rpm_warning=4000,stale_keys={'RPM'})
+            reading=next(i for i in canvas.find_withtag('reading') if canvas.itemcget(i,'text')=='4225 RPM')
+            self.assertEqual(canvas.itemcget(reading,'fill'),'#888888')
+        finally:root.destroy()
 
     @patch.object(VanDisplay,'work_area',new=lambda self:(0,0,3000,1200))
     def test_navigation_numeric_insets_and_resize(self):

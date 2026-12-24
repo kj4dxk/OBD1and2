@@ -6,7 +6,7 @@
 
 [Release notes, portable ZIP, source and checksums](https://github.com/kj4dxk/OBD1and2/releases/latest).
 
-Current version: **2026.12.23.2053**.
+Current version: **2026.12.23.2124**.
 
 Windows diagnostics for **OBD-I GM ALDL** and **generic OBD-II through OBDLink**.
 
@@ -30,7 +30,7 @@ See [ALDL timing, O2 crossing rate, rolling and session REF activity by RPM and 
 
 5. **Gauges**, **Maps**, and **Log** reuse ALDLai components. Log opens the current file, its folder, or a copyable path. Closing the window stops polling, flushes the log and releases the adapter.
 
-   Gauges use larger labels/readings, adapt their layout to the window, and show green reference bands or point markers plus red dial endpoints. References use the selected ALDL vehicle's table values, with conditions such as warm idle, charging or engine stopped shown beneath each dial. A point reference is not an invented tolerance band. Red endpoints identify the display scale, rather than a universal fault threshold. Unestablished references are labeled explicitly.
+   Gauges use larger labels/readings, adapt their layout to the window, and show green reference bands or point markers plus red dial endpoints. References use the selected ALDL vehicle's table values, with conditions such as warm idle, charging or engine stopped shown beneath each dial. A point reference is not an invented tolerance band. Red endpoints identify the display scale, rather than a universal fault threshold. Unestablished references are labeled explicitly. The 1992 G2500 5.7L tach shades 4,000 RPM upward red, sharing the existing map warning reference from the 1993 Chevrolet Blazer/Suburban tachometer. Its G-van-specific factory redline/rev limiter remains unverified; see [RPM warning provenance](docs/RPM-Warning-Reference.txt).
 
 6. **Database** adds a separate searchable SQLite archive and timestamped annotations. It imports ALDL/OBD-II recordings in the background and follows new log rows while the app runs. Raw logs and existing maps remain in their original formats. See [database and annotation details](docs/Annotated-Database.md).
 

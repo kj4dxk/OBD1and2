@@ -536,8 +536,9 @@ class VanDisplay:
             from g2500_aldl.gauges import draw,reference_labels
             status=self.live_status_text()
             from g2500_aldl.nominals import sensor_references
+            from g2500_aldl.rpm_reference import rpm_warning_reference
             references=sensor_references(self.settings.decoder,self.settings.vehicle,self.latest_snapshot)
-            draw(self.canvas,self.latest_snapshot,status,status_color=self.data_status_color(),temperature_reference=references.get('Coolant Temp',''),nominal_references=reference_labels(references))
+            draw(self.canvas,self.latest_snapshot,status,status_color=self.data_status_color(),temperature_reference=references.get('Coolant Temp',''),nominal_references=reference_labels(references),rpm_warning=rpm_warning_reference(self.settings.vehicle))
             return
         c=self.canvas
         w,h=c.winfo_width(),c.winfo_height()

@@ -1,5 +1,10 @@
 # Release notes
 
+## 2026.12.23.2124
+
+- Shade the selected 1992 G2500 5.7L tach red from 4,000 RPM to the end of the scale and show its warning boundary. Turn fresh readings/needles red at or above that value.
+- Share the existing map warning reference through one vehicle-scoped function. Label it as a contemporary GM truck reference; a G-van-specific factory redline or rev limiter remains unverified. Preserve other vehicles' references and stale-value colors.
+
 ## 2026.12.23.2053
 
 - Enlarged gauge headings, readings and scale labels with adaptive card layout. Added green vehicle-conditioned reference arcs/point markers, captions and red display endpoints. Unknown references remain explicit; display scales do not claim universal fault limits.
