@@ -1,5 +1,11 @@
 # Release notes
 
+## 2026.12.23.2053
+
+- Enlarged gauge headings, readings and scale labels with adaptive card layout. Added green vehicle-conditioned reference arcs/point markers, captions and red display endpoints. Unknown references remain explicit; display scales do not claim universal fault limits.
+- Configured ALDL and OBD-II installs now open Focused; first-run configuration remains available.
+- Distinguished stopped RPM on power-up or after a data gap from a newly observed powered engine stop. Added historical classification reviews while preserving original observations, evidence and raw samples; included the reviews in forwarded database backups.
+
 ## 2026.12.23.1102
 
 - Added a separate SQLite diagnostic archive that imports ALDL text logs and OBD-II JSONL captures and follows new complete rows in the background. Existing raw logs, maps, acquisition and MQTT behavior remain in place.

@@ -163,6 +163,8 @@ class DatabasePage(ttk.Frame):
         if not selected or selected[0] not in self.annotations:return
         note=self.annotations[selected[0]]
         content=f"{note['origin']} · {note['confidence']}\nRecording: {note['recording_name'] or note['recording_ref'] or 'Multiple/unspecified'}\nSource: {note['document_path'] or note['locator'] or 'Database observation'}\n\n{note['body']}"
+        if note.get('classification_evidence'):
+            content+='\n\nClassification review: '+note['classification_evidence']+'\nOriginal observation: '+note['original_kind']+' · '+note['original_title']
         self.detail.configure(state='normal');self.detail.delete('1.0','end')
         self.detail.insert('1.0',content);self.detail.configure(state='disabled')
 

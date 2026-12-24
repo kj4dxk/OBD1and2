@@ -235,6 +235,7 @@ class ForwardService:
             signature=str((source.execute('SELECT count(*),max(id) FROM samples').fetchone(),
                            source.execute('SELECT count(*),max(created_at) FROM annotations').fetchone(),
                            source.execute('SELECT count(*) FROM artifacts').fetchone(),
+                           source.execute('SELECT count(*) FROM event_classifications').fetchone(),
                            source.execute('SELECT max(updated_at) FROM sources').fetchone()))
             old=queue.db.execute("SELECT value FROM meta WHERE key='snapshot_signature'").fetchone()
             when=queue.db.execute("SELECT value FROM meta WHERE key='snapshot_time'").fetchone()

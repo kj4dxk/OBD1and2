@@ -6,7 +6,7 @@
 
 [Release notes, portable ZIP, source and checksums](https://github.com/kj4dxk/OBD1and2/releases/latest).
 
-Current version: **2026.12.23.1102**.
+Current version: **2026.12.23.2053**.
 
 Windows diagnostics for **OBD-I GM ALDL** and **generic OBD-II through OBDLink**.
 
@@ -26,9 +26,11 @@ See [ALDL timing, O2 crossing rate, rolling and session REF activity by RPM and 
 
 3. In **Config**, choose **OBD-II · OBDLink**, then tap its **USB / D2XX** row, keep **115200** for the verified adapter, and tap **Save and connect**. This opens the FT232R directly by USB serial identity through FTDI's D2XX driver; no COM port is required. A Windows COM row remains an explicit alternative. Adapter enumeration does not open devices.
 
-4. **Dashboard** shows discovered parameters and marching history. **Focused** omits status/log headings. Each responding ECU has its own selector and each PID its own age; saved/stale values are gray.
+4. Configured installs open **Focused**, which omits status/log headings. **Dashboard** adds that context. Each responding ECU has its own selector and each PID its own age; saved/stale values are gray.
 
 5. **Gauges**, **Maps**, and **Log** reuse ALDLai components. Log opens the current file, its folder, or a copyable path. Closing the window stops polling, flushes the log and releases the adapter.
+
+   Gauges use larger labels/readings, adapt their layout to the window, and show green reference bands or point markers plus red dial endpoints. References use the selected ALDL vehicle's table values, with conditions such as warm idle, charging or engine stopped shown beneath each dial. A point reference is not an invented tolerance band. Red endpoints identify the display scale, rather than a universal fault threshold. Unestablished references are labeled explicitly.
 
 6. **Database** adds a separate searchable SQLite archive and timestamped annotations. It imports ALDL/OBD-II recordings in the background and follows new log rows while the app runs. Raw logs and existing maps remain in their original formats. See [database and annotation details](docs/Annotated-Database.md).
 

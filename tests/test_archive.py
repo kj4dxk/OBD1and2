@@ -9,7 +9,7 @@ from unittest.mock import patch
 
 from g2500_aldl.decoder import DecoderConfig, decode_frame
 from g2500_aldl.logging_io import HEADER_BYTES, format_log_row, WinALDLLogger
-from obd1and2.archive import ArchiveStore, ArchiveService
+from obd1and2.archive import ArchiveStore, ArchiveService,stop_observation
 
 
 def wait_for(predicate, timeout=5):
@@ -33,6 +33,32 @@ def log_file(folder, name='20261222_202227_LOG.txt', count=2):
 
 
 class ArchiveTests(unittest.TestCase):
+    def test_power_up_and_recording_gaps_are_not_newly_observed_stalls(self):
+        current=dict(rpm=0,battery_voltage=9.8,gap_seconds=60.4)
+        self.assertEqual(stop_observation(current,dict(rpm=675,battery_voltage=0))[0],'power_up_observation')
+        self.assertEqual(stop_observation(current,dict(rpm=675,battery_voltage=12))[0],'gap_stop_observation')
+        current['gap_seconds']=1.8
+        self.assertEqual(stop_observation(current,dict(rpm=1000,battery_voltage=12.5))[0],'engine_stop_candidate')
+
+    def test_reclassification_preserves_original_observation(self):
+        with tempfile.TemporaryDirectory() as td:
+            path,snapshot=log_file(td,count=1)
+            raw=bytearray(snapshot.raw);raw[7]=0
+            stopped=decode_frame(bytes(raw),DecoderConfig(data_standard='a179'))
+            with path.open('ab') as f:f.write(format_log_row(stopped,60))
+            store=ArchiveStore(Path(td)/'index.sqlite3')
+            try:
+                store.ingest_log(path)
+                # Simulate an observation saved by the preceding app version.
+                with store.db:store.db.execute("UPDATE annotations SET kind='engine_stop_candidate',title='Original observation'")
+                store.review_stop_observations();store.review_stop_observations()
+                self.assertEqual(store.db.execute('SELECT kind FROM annotations').fetchone()[0],'engine_stop_candidate')
+                row=store.db.execute('SELECT * FROM reviewed_events').fetchone()
+                self.assertEqual(row['kind'],'gap_stop_observation')
+                self.assertEqual(row['original_title'],'Original observation')
+                self.assertEqual(store.db.execute('SELECT count(*) FROM event_classifications').fetchone()[0],1)
+            finally:store.close()
+
     def test_different_session_names_never_merge_even_when_empty(self):
         with tempfile.TemporaryDirectory() as td:
             first,_=log_file(td,name='20261222_200000_LOG.txt',count=0)

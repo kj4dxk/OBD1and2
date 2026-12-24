@@ -11,6 +11,17 @@ from obd1and2.ui import OBD2Display
 
 
 class UnifiedApplicationTests(unittest.TestCase):
+    def test_configured_obd2_opens_focused(self):
+        with tempfile.TemporaryDirectory() as folder:
+            folder=Path(folder)
+            with patch('g2500_aldl.storage.application_directory',return_value=folder),patch('obd1and2.session.application_directory',return_value=folder),patch('obd1and2.ui.application_directory',return_value=folder):
+                save_config(dict(mode='obd2',vehicle='Test',backend='d2xx',usb_serial='DEMO',baudrate=115200,unified_config=1))
+                root=tk.Tk();app=Application(root,offline=True)
+                try:
+                    self.assertEqual(app.ui.page,'Focused')
+                    self.assertFalse(app.ui.ecu_bar.winfo_manager())
+                finally:app.ui.close();root.mainloop()
+
     def test_switches_config_in_same_window_after_owner_drains(self):
         with tempfile.TemporaryDirectory() as folder:
             folder=Path(folder)

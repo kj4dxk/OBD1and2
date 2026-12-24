@@ -95,7 +95,7 @@ class OBD2Display:
             wraplength=650,justify='left',font=('Segoe UI',12)).pack(fill='both',expand=True)
         self.pages['Specification']=spec
         configured=self.settings.get('usb_serial') if self.settings.get('backend')=='d2xx' else self.settings.get('com_port')
-        self.show('Dashboard' if configured and auto_connect else 'Config')
+        self.show('Focused' if configured and auto_connect else 'Config')
         from g2500_aldl.windows_chrome import apply
         root.update_idletasks();apply(root)
         from g2500_aldl.windows_icon import install
@@ -297,7 +297,7 @@ class OBD2Display:
             from g2500_aldl.gauges import draw
             readings={g[0]:self.latest.get((self.ecu,pid),{}).get('value') for g,pid in zip(GAUGES,GAUGE_PIDS)}
             stale_keys={g[0] for g,pid in zip(GAUGES,GAUGE_PIDS) if time.monotonic()-self.received.get((self.ecu,pid),-1e9)>5}
-            draw(self.gauge_canvas,None,state,ORANGE if stale else GREEN,readings_override=readings,gauge_specs=GAUGES,stale_keys=stale_keys)
+            draw(self.gauge_canvas,None,state,ORANGE if stale else GREEN,readings_override=readings,gauge_specs=GAUGES,stale_keys=stale_keys,nominal_references={'MAP':'101.325 kPa'})
         if self.page=='Maps':
             if self.ecu is not None:self.maps.context=('obd2',int(self.ecu,16) if self.ecu!='ECU' else 0)
             self.map_view.refresh()

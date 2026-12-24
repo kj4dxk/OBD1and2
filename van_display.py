@@ -397,7 +397,7 @@ class VanDisplay:
         self.canvas.pack(fill='both', expand=True)
         self.clear_button=self.nav_buttons['Clear Faults'];self.config_button=self.nav_buttons['Config']
         self.specification_button=self.nav_buttons['Specification']
-        self.show_page('Dashboard')
+        self.show_page('Focused')
         self.history = deque(maxlen=60)
         self.stop = threading.Event()
         self.adapter_stop=threading.Event();self.adapter_updates=queue.Queue(maxsize=1)
@@ -533,11 +533,11 @@ class VanDisplay:
             self.pages['Maps'].refresh()
             return
         if getattr(self,'active_page','Dashboard')=='Gauges':
-            from g2500_aldl.gauges import draw
+            from g2500_aldl.gauges import draw,reference_labels
             status=self.live_status_text()
             from g2500_aldl.nominals import sensor_references
-            reference=sensor_references(self.settings.decoder,self.settings.vehicle,self.latest_snapshot).get('Coolant Temp','')
-            draw(self.canvas,self.latest_snapshot,status,status_color=self.data_status_color(),temperature_reference=reference)
+            references=sensor_references(self.settings.decoder,self.settings.vehicle,self.latest_snapshot)
+            draw(self.canvas,self.latest_snapshot,status,status_color=self.data_status_color(),temperature_reference=references.get('Coolant Temp',''),nominal_references=reference_labels(references))
             return
         c=self.canvas
         w,h=c.winfo_width(),c.winfo_height()

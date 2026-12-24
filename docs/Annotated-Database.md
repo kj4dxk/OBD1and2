@@ -39,6 +39,16 @@ not assertions of a failed component, driver key action or a stall's cause.
 For example, a quick key cycle or an ignition-feed interruption between
 received frames cannot be excluded by an RPM-zero observation.
 
+Stopped RPM first seen after a power-down is labeled as a power-up/restart
+observation; stopped RPM across a recording gap longer than five seconds has
+unknown onset. Neither is counted as a newly observed continuous powered
+engine stop. Historical automatic observations receive an additional
+classification review without changing their original annotation or source
+samples. `reviewed_events` exposes the current interpretation and original
+label; the Database page includes both and the review's evidence. Power-down
+patterns do not prove the driver turned the key: ignition-feed loss can look
+similar. Driver recollections remain separate user notes.
+
 ## Import and provenance
 
 Additional folders/files can be imported with the standalone executable:
@@ -80,6 +90,7 @@ Useful SQL tables/views:
 | `samples` | Original payload/column values, decoded JSON, indexed measurements and timing-quality flags |
 | `aldl_samples` | ALDL sample view with INT/BLM fuel correction percentages, nominal zero |
 | `annotations`, `annotated_events` | User notes, imported reports/event candidates, observations and exact sample links when known |
+| `event_classifications`, `reviewed_events` | Reviewed stop classifications, original labels, rule version and evidence |
 | `artifacts`, `artifact_sources` | Original report/data/figure bytes and source references |
 | `import_errors`, `problems` | Invalid rows or unavailable sources that need attention |
 

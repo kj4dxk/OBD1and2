@@ -80,7 +80,12 @@ class ForwardTests(unittest.TestCase):
                 with raw.open('ab') as f:f.write(format_log_row(sample,1.4))
                 store=ArchiveStore(db);store.scan();store.close()
                 resumed.rescan()
-                wait_for(lambda:destination.read_bytes()==raw.read_bytes() and resumed.status()['pending']==0)
+                def backup_has_new_sample():
+                    # Raw files and the consistent database snapshot are
+                    # published separately; queue-empty can occur between them.
+                    with closing(sqlite3.connect(backup)) as connection:
+                        return connection.execute('SELECT count(*) FROM samples').fetchone()[0]==2
+                wait_for(lambda:destination.read_bytes()==raw.read_bytes() and resumed.status()['pending']==0 and backup_has_new_sample())
                 self.assertTrue(raw.read_bytes().startswith(original))
                 with closing(sqlite3.connect(backup)) as connection:
                     self.assertEqual(connection.execute('SELECT count(*) FROM samples').fetchone()[0],2)

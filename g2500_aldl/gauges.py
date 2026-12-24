@@ -1,5 +1,7 @@
 """Display-only dials fed by the existing decoded snapshot, never a USB reader."""
 import math
+import re
+from tkinter import font as tkfont
 from .fuel_trim import correction_percent
 from .temperature_color import temperature_color
 
@@ -33,18 +35,44 @@ def readings(snapshot):
         values[acronym]=correction_percent(value) if acronym in ('INT','BLM') else value
     return values
 
-def draw(canvas,snapshot,status,status_color='#aaaaaa',temperature_reference='',readings_override=None,gauge_specs=None,stale_keys=()):
+def reference_labels(references):
+    """Use the same vehicle-specific, conditioned references as the data table."""
+    return {key:next((references[name] for name in names if references.get(name)), '')
+            for key,names in NATIVE.items()}
+
+
+def reference_band(acronym,text):
+    if not text:return None
+    numbers=re.findall(r'\d+(?:\.\d+)?',text)
+    if not numbers:return None
+    low=float(numbers[0]);high=float(numbers[1]) if len(numbers)>1 else low
+    condition={'RPM':'Idle','IAC':'Warm idle','CT':'Warm','VOLT':'Charging',
+               'MAP':'Sea level / stopped','O2':'Crossover','MPH':'Stopped',
+               'TPS':'Closed throttle','BLM':'Neutral','INT':'Neutral'}.get(acronym,'Reference')
+    return low,high,condition+' '+text
+
+
+def draw(canvas,snapshot,status,status_color='#aaaaaa',temperature_reference='',readings_override=None,gauge_specs=None,stale_keys=(),nominal_references=None):
     """Fit all ten gauges to the available area; numeric insets retain overflow."""
     canvas.delete('all')
     w,h=canvas.winfo_width(),canvas.winfo_height()
     if w<100 or h<100:return
     canvas.create_text(14,18,text='Gauges',anchor='w',fill='#ffffff',font=('Segoe UI',-22,'bold'))
-    canvas.create_text(14,43,text=status,anchor='w',width=max(50,w-28),fill=status_color,font=('Consolas',-11))
-    columns=2 if w<1000 else 5
+    canvas.create_text(14,43,text=status,anchor='w',width=max(50,w-28),fill=status_color,font=('Consolas',-14))
+    canvas.create_text(14,66,text='Green: conditioned reference   ·   Red: dial endpoints',anchor='w',fill='#cccccc',font=('Segoe UI',-14))
     specs=GAUGES if gauge_specs is None else gauge_specs
+    top=90;gap=10
+    # Choose the arrangement with the most readable minimum card dimension.
+    def fit(columns):
+        rows=math.ceil(len(specs)/columns)
+        return min((w-gap*(columns+1))/columns/300,(h-top-gap*(rows+1))/rows/230)
+    columns=max(range(2,min(5,len(specs))+1),key=fit)
     rows=math.ceil(len(specs)/columns)
-    top=76;gap=8;cw=(w-gap*(columns+1))/columns;ch=(h-top-gap*(rows+1))/rows
+    cw=(w-gap*(columns+1))/columns;ch=(h-top-gap*(rows+1))/rows
     values=readings(snapshot) if readings_override is None else readings_override
+    references={'BLM':'0 %','INT':'0 %','LTFT B1':'0 %','STFT B1':'0 %'}
+    if temperature_reference:references['CT']=temperature_reference
+    if nominal_references:references.update(nominal_references)
     for index,(acronym,name,unit,attribute,low,high,precision) in enumerate(specs):
         x=gap+(index%columns)*(cw+gap);y=top+gap+(index//columns)*(ch+gap)
         value=values[acronym]
@@ -52,10 +80,27 @@ def draw(canvas,snapshot,status,status_color='#aaaaaa',temperature_reference='',
         if acronym=='CT':color=temperature_color(value,temperature_reference)
         if acronym in stale_keys:color='#888888'
         canvas.create_rectangle(x,y,x+cw,y+ch,fill='#101715',outline='#004080')
-        font=max(9,min(17,int(ch*.095)))
-        canvas.create_text(x+cw/2,y+font,text=f'{acronym} · {name}',width=cw-12,fill='#ffffff',font=('Segoe UI',-font))
-        radius=max(12,min(cw*.42,ch*.34));cx=x+cw/2;cy=y+ch*.57
-        canvas.create_arc(cx-radius,cy-radius,cx+radius,cy+radius,start=-45,extent=270,style='arc',outline='#24403a',width=5)
+        font=max(17,min(27,int(min(cw/13,ch*.115))))
+        title=canvas.create_text(x+cw/2,y+6,text=f'{acronym} · {name}',anchor='n',width=cw-12,fill='#ffffff',font=('Segoe UI',-font,'bold'))
+        radius=max(12,min(cw*.39,ch*.275));cx=x+cw/2;cy=y+ch*.56
+        radius=max(12,min(radius,cy-canvas.bbox(title)[3]-8))
+        band_width=max(7,min(15,radius*.12))
+        def arc(start,end,color,r=radius,width=band_width,tag='scale'):
+            a=max(0,min(1,(start-low)/(high-low)));b=max(0,min(1,(end-low)/(high-low)))
+            canvas.create_arc(cx-r,cy-r,cx+r,cy+r,start=225-270*b,extent=max(.2,270*(b-a)),style='arc',outline=color,width=width,tags=(tag,))
+        arc(low,high,'#24403a')
+        arc(low,low+(high-low)*.03,'#ef3030',tag='endpoint')
+        arc(high-(high-low)*.03,high,'#ef3030',tag='endpoint')
+        reference=reference_band(acronym,references.get(acronym,''))
+        if reference:
+            a,b,label=reference
+            if a==b:
+                # A point is a point reference, with a visible marker width;
+                # do not turn it into an invented acceptable numeric range.
+                angle=225-270*max(0,min(1,(a-low)/(high-low)))
+                rr=radius*.88
+                canvas.create_arc(cx-rr,cy-rr,cx+rr,cy+rr,start=angle-2,extent=4,style='arc',outline='#39ff14',width=band_width,tags=('nominal',))
+            else:arc(a,b,'#2dc95b',r=radius*.88,tag='nominal')
         for tick in range(11):
             angle=math.radians(225-270*tick/10)
             canvas.create_line(cx+radius*.85*math.cos(angle),cy-radius*.85*math.sin(angle),cx+radius*math.cos(angle),cy-radius*math.sin(angle),fill='#0080ff',width=2)
@@ -64,11 +109,15 @@ def draw(canvas,snapshot,status,status_color='#aaaaaa',temperature_reference='',
             angle=math.radians(225-270*fraction)
             canvas.create_line(cx,cy,cx+radius*.79*math.cos(angle),cy-radius*.79*math.sin(angle),fill=color,width=3)
         canvas.create_oval(cx-4,cy-4,cx+4,cy+4,fill=color if value is not None else '#888888',outline='')
-        canvas.create_text(cx-radius*.75,cy+radius*.78,text=f'{low:g}',fill='#aaaaaa',font=('Consolas',-max(8,font-2)))
-        canvas.create_text(cx+radius*.75,cy+radius*.78,text=f'{high:g}',fill='#aaaaaa',font=('Consolas',-max(8,font-2)))
-        if acronym in ('INT','BLM'):
-            canvas.create_text(cx,cy+radius*.55,text='Nominal 0 %',fill='#ffffff',font=('Consolas',-max(8,font-2)))
-        inset_y=y+ch*.86;inset_h=max(14,ch*.18)
-        canvas.create_rectangle(x+cw*.15,inset_y-inset_h/2,x+cw*.85,inset_y+inset_h/2,fill='#050909',outline='#004080')
+        for fraction in (0,.5,1):
+            angle=math.radians(225-270*fraction)
+            canvas.create_text(cx+radius*.65*math.cos(angle),cy-radius*.65*math.sin(angle),text=f'{low+(high-low)*fraction:g}',fill='#dddddd',font=('Consolas',-max(13,font-4)))
+        caption=reference[2] if reference else 'Reference not established'
+        canvas.create_text(cx,y+ch*.76,text=caption,width=cw-16,fill='#b2f7bd' if reference else '#999999',font=('Segoe UI',-max(13,font-3)),tags=('reference_label',))
+        inset_y=y+ch*.90;inset_h=max(24,ch*.16)
+        canvas.create_rectangle(x+cw*.05,inset_y-inset_h/2,x+cw*.95,inset_y+inset_h/2,fill='#050909',outline='#004080')
         number='—' if value is None else f'{value:.{precision}f}'
-        canvas.create_text(cx,inset_y,text=f'{number} {unit}',fill=color if value is not None else '#cccccc',font=('Consolas',-max(10,min(24,int(ch*.13))),'bold'))
+        text=f'{number} {unit}'
+        number_font=tkfont.Font(canvas,family='Consolas',size=-max(22,min(38,int(ch*.18))),weight='bold')
+        while number_font.measure(text)>cw*.86 and abs(number_font.cget('size'))>17:number_font.configure(size=number_font.cget('size')+1)
+        canvas.create_text(cx,inset_y,text=text,fill=color if value is not None else '#cccccc',font=('Consolas',number_font.cget('size'),'bold'),tags=('reading',))

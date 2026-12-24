@@ -101,6 +101,10 @@ CREATE TABLE IF NOT EXISTS annotations(
  artifact_id INTEGER REFERENCES artifacts(id), locator TEXT,
  created_at TEXT NOT NULL);
 CREATE INDEX IF NOT EXISTS annotation_time ON annotations(occurred_at);
+CREATE TABLE IF NOT EXISTS event_classifications(
+ annotation_id TEXT PRIMARY KEY REFERENCES annotations(id),
+ kind TEXT NOT NULL,title TEXT NOT NULL,confidence TEXT NOT NULL,
+ evidence_json TEXT NOT NULL,version INTEGER NOT NULL,reviewed_at TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS problems(
  path TEXT PRIMARY KEY, message TEXT NOT NULL, updated_at TEXT NOT NULL);
 CREATE VIEW IF NOT EXISTS annotated_events AS
@@ -115,7 +119,24 @@ CREATE VIEW IF NOT EXISTS aldl_samples AS
  (s.integrator*s.block_learn/16384.0-1)*100 AS combined_correction_percent
  FROM samples s JOIN recordings r ON r.id=s.recording_id
  WHERE s.record_type='aldl_frame';
+CREATE VIEW IF NOT EXISTS reviewed_events AS
+ SELECT a.id,a.recording_id,a.sample_id,a.recording_ref,a.occurred_at,
+ coalesce(c.kind,a.kind) AS kind,a.origin,coalesce(c.confidence,a.confidence) AS confidence,
+ coalesce(c.title,a.title) AS title,a.body,a.artifact_id,a.locator,a.created_at,
+ a.kind AS original_kind,a.title AS original_title,c.evidence_json AS classification_evidence,
+ r.name AS recording_name
+ FROM annotations a LEFT JOIN event_classifications c ON c.annotation_id=a.id
+ LEFT JOIN recordings r ON r.id=a.recording_id;
 """
+
+
+def stop_observation(current,previous):
+    """Distinguish onset in continuous data from stopped RPM on resuming data."""
+    if previous.get('battery_voltage',0)<=1:
+        return 'power_up_observation','Stopped RPM on power-up / restart','power-up observation; not evidence of a new stall'
+    if (current.get('gap_seconds') or 0)>5:
+        return 'gap_stop_observation','Stopped RPM after data gap; onset unknown','recording gap; stall versus key action unresolved'
+    return 'engine_stop_candidate','Engine stopped; voltage still reported','unconfirmed signal pattern'
 
 
 class SourceRevision(Exception):
@@ -339,7 +360,8 @@ class ArchiveStore:
         if voltage <= 1 and old_voltage > 10:
             patterns.append(('power_down_candidate','Power-down signal pattern'))
         if voltage > 1 and rpm == 0 and old_rpm > 0:
-            patterns.append(('engine_stop_candidate','Engine stopped; voltage still reported'))
+            kind,title,_=stop_observation(current,previous)
+            patterns.append((kind,title))
         if voltage > 1 and 0 < rpm < 500 and old_rpm >= 500 and old_rpm-rpm >= 100:
             patterns.append(('rpm_dip_candidate','Reported RPM dipped below 500'))
         for kind, title in patterns:
@@ -488,6 +510,7 @@ class ArchiveStore:
                 if recording==note['recording_id'] and sample is None:continue
                 self.db.execute('UPDATE annotations SET recording_id=?,sample_id=? WHERE id=?',
                                 (recording, sample[0] if sample else None, note['id']))
+        self.review_stop_observations()
 
     def stats(self):
         def count(table): return self.db.execute('SELECT count(*) FROM '+table).fetchone()[0]
@@ -495,6 +518,19 @@ class ArchiveStore:
         result['aldl_frames'] = self.db.execute("SELECT count(*) FROM samples WHERE record_type='aldl_frame'").fetchone()[0]
         result['obd2_records'] = result['samples'] - result['aldl_frames']
         return result
+
+    def review_stop_observations(self):
+        # Preserve original annotations. Add a review alongside old automatic
+        # entries so a key-off's stale RPM followed by a restart is not another
+        # stall. New observations use the same rule at ingestion.
+        notes=self.db.execute("SELECT a.id,s.* FROM annotations a JOIN samples s ON s.id=a.sample_id LEFT JOIN event_classifications c ON c.annotation_id=a.id WHERE a.origin='automatic_observation' AND a.kind='engine_stop_candidate' AND c.annotation_id IS NULL").fetchall()
+        with self.db:
+            for note in notes:
+                previous=self.db.execute('SELECT * FROM samples WHERE recording_id=? AND line_number<? ORDER BY line_number DESC LIMIT 1',(note['recording_id'],note['line_number'])).fetchone()
+                if previous is None:continue
+                kind,title,confidence=stop_observation(dict(note),dict(previous))
+                evidence=packed(dict(previous_timestamp=previous['timestamp'],previous_voltage=previous['battery_voltage'],gap_seconds=note['gap_seconds'],rule='Power-up or gap is not a newly observed powered engine stop'))
+                self.db.execute('INSERT INTO event_classifications VALUES(?,?,?,?,?,?,?)',(note['id'],kind,title,confidence,evidence,1,utc_now()))
 
 
 class ArchiveService:
@@ -593,7 +629,7 @@ class ArchiveService:
             return [dict(r) for r in db.execute(sql, parameters)]
 
     def recent_annotations(self, limit=100):
-        return self.read("SELECT a.*,r.name AS recording_name,(SELECT path FROM artifact_sources WHERE artifact_id=a.artifact_id LIMIT 1) AS document_path FROM annotations a LEFT JOIN recordings r ON r.id=a.recording_id ORDER BY CASE a.origin WHEN 'user' THEN 0 ELSE 1 END,coalesce(a.occurred_at,a.created_at) DESC LIMIT ?", (limit,))
+        return self.read("SELECT a.*,(SELECT path FROM artifact_sources WHERE artifact_id=a.artifact_id LIMIT 1) AS document_path FROM reviewed_events a ORDER BY CASE a.origin WHEN 'user' THEN 0 ELSE 1 END,coalesce(a.occurred_at,a.created_at) DESC LIMIT ?", (limit,))
 
     def latest_sample(self, path=None):
         if path:
