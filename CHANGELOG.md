@@ -1,5 +1,10 @@
 # Release notes
 
+## 2026.12.23.2128
+
+- Show the decoded ECU idle-speed target on the tach in cyan, with a dashed secondary pointer, rim marker and numeric target label. Update the marker with each snapshot; retain the actual-RPM needle/readout and nominal/warning arcs.
+- Support both native and legacy ALDL target fields. Missing, non-finite or zero targets show a dash without a fabricated nominal fallback. Honor stale-RPM display colors; generic OBD-II does not invent an idle-target PID.
+
 ## 2026.12.23.2124
 
 - Shade the selected 1992 G2500 5.7L tach red from 4,000 RPM to the end of the scale and show its warning boundary. Turn fresh readings/needles red at or above that value.

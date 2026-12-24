@@ -22,6 +22,14 @@ NATIVE={'RPM':('RPM',),'MPH':('SPEED',),'CT':('Coolant Temp',),
         'TPS':('TPS',),'MAP':('MAP',),'O2':('O2','O2AVG'),
         'VOLT':('Battery Voltage','BAT','BAT (Not in 10k mode)'),
         'IAC':('IAC',),'BLM':('BLM',),'INT':('INT',)}
+IDLE_TARGET_COLOR='#00ffff'
+
+
+def idle_target(snapshot):
+    """Only the ECU's decoded command; never substitute a nominal idle value."""
+    value=(snapshot.sensors.get('Idle RPM') if hasattr(snapshot,'sensors')
+           else getattr(snapshot,'idle_rpm',None))
+    return value if isinstance(value,(int,float)) and not isinstance(value,bool) and math.isfinite(value) and value>0 else None
 
 def readings(snapshot):
     values={}
@@ -72,6 +80,7 @@ def draw(canvas,snapshot,status,status_color='#aaaaaa',temperature_reference='',
     rows=math.ceil(len(specs)/columns)
     cw=(w-gap*(columns+1))/columns;ch=(h-top-gap*(rows+1))/rows
     values=readings(snapshot) if readings_override is None else readings_override
+    target=idle_target(snapshot)
     references={'BLM':'0 %','INT':'0 %','LTFT B1':'0 %','STFT B1':'0 %'}
     if temperature_reference:references['CT']=temperature_reference
     if nominal_references:references.update(nominal_references)
@@ -111,6 +120,14 @@ def draw(canvas,snapshot,status,status_color='#aaaaaa',temperature_reference='',
         for tick in range(11):
             angle=math.radians(225-270*tick/10)
             canvas.create_line(cx+radius*.85*math.cos(angle),cy-radius*.85*math.sin(angle),cx+radius*math.cos(angle),cy-radius*math.sin(angle),fill='#0080ff',width=2)
+        if acronym=='RPM' and target is not None:
+            angle=math.radians(225-270*max(0,min(1,(target-low)/(high-low))))
+            target_color='#888888' if acronym in stale_keys else IDLE_TARGET_COLOR
+            canvas.create_line(cx,cy,cx+radius*.94*math.cos(angle),cy-radius*.94*math.sin(angle),fill=target_color,width=2,dash=(4,3),tags=('idle_target_needle',))
+            points=[]
+            for length,direction in ((1.04,angle),(.88,angle-.075),(.88,angle+.075)):
+                points.extend((cx+radius*length*math.cos(direction),cy-radius*length*math.sin(direction)))
+            canvas.create_polygon(*points,fill=target_color,outline='#050909',tags=('idle_target_marker',))
         if value is not None:
             fraction=max(0,min(1,(value-low)/(high-low)))
             angle=math.radians(225-270*fraction)
@@ -122,7 +139,13 @@ def draw(canvas,snapshot,status,status_color='#aaaaaa',temperature_reference='',
             if fraction in (0,1):tx,ty=cx+radius*.9*(-1 if fraction==0 else 1),cy+radius*.45
             canvas.create_text(tx,ty,text=f'{low+(high-low)*fraction:g}',fill='#dddddd',font=('Consolas',-max(13,font-4)))
         caption=reference[2] if reference else 'Reference not established'
-        canvas.create_text(cx,y+ch*.76,text=caption,width=cw-16,fill='#b2f7bd' if reference else '#999999',font=('Segoe UI',-max(13,font-3)),tags=('reference_label',))
+        caption_color='#b2f7bd' if reference else '#999999'
+        caption_tags=('reference_label',)
+        if acronym=='RPM' and (gauge_specs is None or target is not None):
+            caption=f'Idle target {target:g} RPM' if target is not None else 'Idle target —'
+            caption_color=IDLE_TARGET_COLOR if target is not None and acronym not in stale_keys else '#888888'
+            caption_tags=('idle_target_label',)
+        canvas.create_text(cx,y+ch*.76,text=caption,width=cw-16,fill=caption_color,font=('Segoe UI',-max(13,font-3)),tags=caption_tags)
         inset_y=y+ch*.90;inset_h=max(24,ch*.16)
         canvas.create_rectangle(x+cw*.05,inset_y-inset_h/2,x+cw*.95,inset_y+inset_h/2,fill='#050909',outline='#004080')
         number='—' if value is None else f'{value:.{precision}f}'

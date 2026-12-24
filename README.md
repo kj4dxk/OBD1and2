@@ -6,7 +6,7 @@
 
 [Release notes, portable ZIP, source and checksums](https://github.com/kj4dxk/OBD1and2/releases/latest).
 
-Current version: **2026.12.23.2124**.
+Current version: **2026.12.23.2128**.
 
 Windows diagnostics for **OBD-I GM ALDL** and **generic OBD-II through OBDLink**.
 
@@ -29,6 +29,8 @@ See [ALDL timing, O2 crossing rate, rolling and session REF activity by RPM and 
 4. Configured installs open **Focused**, which omits status/log headings. **Dashboard** adds that context. Each responding ECU has its own selector and each PID its own age; saved/stale values are gray.
 
 5. **Gauges**, **Maps**, and **Log** reuse ALDLai components. Log opens the current file, its folder, or a copyable path. Closing the window stops polling, flushes the log and releases the adapter.
+
+   Where the ALDL profile transmits an idle-speed target, the tach shows the current ECU command as a cyan dashed pointer, rim marker and labeled RPM value. Missing/zero targets show a dash; nominal idle is not substituted.
 
    Gauges use larger labels/readings, adapt their layout to the window, and show green reference bands or point markers plus red dial endpoints. References use the selected ALDL vehicle's table values, with conditions such as warm idle, charging or engine stopped shown beneath each dial. A point reference is not an invented tolerance band. Red endpoints identify the display scale, rather than a universal fault threshold. Unestablished references are labeled explicitly. The 1992 G2500 5.7L tach shades 4,000 RPM upward red, sharing the existing map warning reference from the 1993 Chevrolet Blazer/Suburban tachometer. Its G-van-specific factory redline/rev limiter remains unverified; see [RPM warning provenance](docs/RPM-Warning-Reference.txt).
 

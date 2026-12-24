@@ -3,7 +3,7 @@ from pathlib import Path
 from types import SimpleNamespace
 import tkinter as tk
 from unittest.mock import patch
-from g2500_aldl.gauges import readings,draw,GAUGES,reference_band,reference_labels
+from g2500_aldl.gauges import readings,draw,GAUGES,reference_band,reference_labels,idle_target,IDLE_TARGET_COLOR
 from g2500_aldl.decoder import DecoderConfig,decode_frame
 from g2500_aldl.configuration import AppConfig,ensure_user_configuration
 from g2500_aldl.rpm_reference import rpm_warning_reference
@@ -25,6 +25,32 @@ class GaugeTests(unittest.TestCase):
         self.assertEqual(reference_band('RPM',refs['RPM'])[:2],(525,525))
         self.assertIn('stopped',reference_band('MAP',refs['MAP'])[2])
         self.assertIsNone(reference_band('IAC',refs['IAC']))
+
+    def test_idle_target_uses_command_for_both_decoder_paths(self):
+        self.assertEqual(idle_target(SimpleNamespace(idle_rpm=562.5)),562.5)
+        self.assertEqual(idle_target(SimpleNamespace(sensors={'Idle RPM':700})),700)
+        for value in (None,0,-1,float('nan'),float('inf'),True):
+            self.assertIsNone(idle_target(SimpleNamespace(idle_rpm=value)))
+        self.assertIsNone(idle_target(None))
+
+    def test_idle_target_marker_updates_and_does_not_invent_missing_command(self):
+        root=tk.Tk();root.withdraw();canvas=tk.Canvas(root,width=1500,height=800);canvas.pack()
+        try:
+            root.deiconify();root.update()
+            draw(canvas,SimpleNamespace(sensors={'RPM':675,'Idle RPM':550}),'Test')
+            label=canvas.find_withtag('idle_target_label')[0]
+            self.assertEqual(canvas.itemcget(label,'text'),'Idle target 550 RPM')
+            self.assertEqual(canvas.itemcget(label,'fill'),IDLE_TARGET_COLOR)
+            old=canvas.coords(canvas.find_withtag('idle_target_marker')[0])
+            draw(canvas,SimpleNamespace(sensors={'RPM':675,'Idle RPM':800}),'Test')
+            self.assertNotEqual(canvas.coords(canvas.find_withtag('idle_target_marker')[0]),old)
+            self.assertIn('675 RPM',[canvas.itemcget(i,'text') for i in canvas.find_withtag('reading')])
+            draw(canvas,SimpleNamespace(sensors={'RPM':675,'Idle RPM':800}),'Saved',stale_keys={'RPM'})
+            self.assertEqual(canvas.itemcget(canvas.find_withtag('idle_target_marker')[0],'fill'),'#888888')
+            draw(canvas,SimpleNamespace(sensors={'RPM':675}),'Test',nominal_references={'RPM':'525 RPM'})
+            self.assertFalse(canvas.find_withtag('idle_target_marker'))
+            self.assertEqual(canvas.itemcget(canvas.find_withtag('idle_target_label')[0],'text'),'Idle target —')
+        finally:root.destroy()
 
     def test_tach_warning_is_scoped_and_starts_at_4000(self):
         vehicle={'year':'1992','model':'GMC G2500 Vandura','engine':'5.7L'}
