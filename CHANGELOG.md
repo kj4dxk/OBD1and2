@@ -1,5 +1,11 @@
 # Release notes
 
+## 2026.12.23.2135
+
+- Add white observed minimum/maximum marks to ALDL gauge dials, scoped to the selected decoder family and PROM/calibration. Read compatible saved logs in the background on startup and periodically; extend bounds from live samples immediately.
+- Reuse the core decoder and gauge conversions, including INT/BLM correction percentages and current TPS endpoints. Include engine-off values; skip missing/non-finite data, incompatible profiles and malformed/incomplete rows without modifying captures. Out-of-scale marks use the dial endpoint.
+- Stop the read-only history worker on close/profile change and keep it independent of vehicle acquisition and the optional annotated database.
+
 ## 2026.12.23.2128
 
 - Show the decoded ECU idle-speed target on the tach in cyan, with a dashed secondary pointer, rim marker and numeric target label. Update the marker with each snapshot; retain the actual-RPM needle/readout and nominal/warning arcs.

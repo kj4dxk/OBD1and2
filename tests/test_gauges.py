@@ -33,6 +33,21 @@ class GaugeTests(unittest.TestCase):
             self.assertIsNone(idle_target(SimpleNamespace(idle_rpm=value)))
         self.assertIsNone(idle_target(None))
 
+    def test_white_observed_marks_use_history_and_preserve_live_reading(self):
+        root=tk.Tk();root.withdraw();canvas=tk.Canvas(root,width=1500,height=800);canvas.pack()
+        try:
+            root.deiconify();root.update()
+            draw(canvas,SimpleNamespace(sensors={'RPM':675}),'Test',observed_ranges={'RPM':(0,4225),'TPS':(2,103)})
+            self.assertEqual(len(canvas.find_withtag('observed_range')),4)
+            for i in canvas.find_withtag('observed_range'):self.assertEqual(canvas.itemcget(i,'fill'),'#ffffff')
+            minimum=canvas.coords(canvas.find_withtag('RPM_observed_min')[0])
+            maximum=canvas.coords(canvas.find_withtag('RPM_observed_max')[0])
+            self.assertNotEqual(minimum,maximum)
+            self.assertIn('675 RPM',[canvas.itemcget(i,'text') for i in canvas.find_withtag('reading')])
+            draw(canvas,None,'No history')
+            self.assertFalse(canvas.find_withtag('observed_range'))
+        finally:root.destroy()
+
     def test_idle_target_marker_updates_and_does_not_invent_missing_command(self):
         root=tk.Tk();root.withdraw();canvas=tk.Canvas(root,width=1500,height=800);canvas.pack()
         try:

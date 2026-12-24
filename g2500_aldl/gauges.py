@@ -60,16 +60,17 @@ def reference_band(acronym,text):
     return low,high,condition+' '+text
 
 
-def draw(canvas,snapshot,status,status_color='#aaaaaa',temperature_reference='',readings_override=None,gauge_specs=None,stale_keys=(),nominal_references=None,rpm_warning=None):
+def draw(canvas,snapshot,status,status_color='#aaaaaa',temperature_reference='',readings_override=None,gauge_specs=None,stale_keys=(),nominal_references=None,rpm_warning=None,observed_ranges=None):
     """Fit all ten gauges to the available area; numeric insets retain overflow."""
     canvas.delete('all')
     w,h=canvas.winfo_width(),canvas.winfo_height()
     if w<100 or h<100:return
     canvas.create_text(14,18,text='Gauges',anchor='w',fill='#ffffff',font=('Segoe UI',-22,'bold'))
     canvas.create_text(14,43,text=status,anchor='w',width=max(50,w-28),fill=status_color,font=('Consolas',-14))
-    legend='Green: conditioned reference   ·   Red: dial endpoints'
+    legend='Green: reference · Red: dial endpoints'
     if rpm_warning is not None:legend+=f' / RPM ≥ {rpm_warning:,.0f} warning (GM truck ref.)'
-    canvas.create_text(14,66,text=legend,anchor='w',fill='#cccccc',font=('Segoe UI',-14))
+    if observed_ranges:legend+=' · White: recorded min/max'
+    canvas.create_text(14,66,text=legend,anchor='w',width=max(50,w-28),fill='#cccccc',font=('Segoe UI',-14))
     specs=GAUGES if gauge_specs is None else gauge_specs
     top=90;gap=10
     # Choose the arrangement with the most readable minimum card dimension.
@@ -120,6 +121,12 @@ def draw(canvas,snapshot,status,status_color='#aaaaaa',temperature_reference='',
         for tick in range(11):
             angle=math.radians(225-270*tick/10)
             canvas.create_line(cx+radius*.85*math.cos(angle),cy-radius*.85*math.sin(angle),cx+radius*math.cos(angle),cy-radius*math.sin(angle),fill='#0080ff',width=2)
+        for kind,seen in zip(('min','max'),(observed_ranges or {}).get(acronym,())):
+            if not isinstance(seen,(int,float)) or not math.isfinite(seen):continue
+            angle=math.radians(225-270*max(0,min(1,(seen-low)/(high-low))))
+            canvas.create_line(cx+radius*1.01*math.cos(angle),cy-radius*1.01*math.sin(angle),
+                cx+radius*1.19*math.cos(angle),cy-radius*1.19*math.sin(angle),fill='#ffffff',width=3,
+                tags=('observed_'+kind,'observed_range',acronym+'_observed_'+kind))
         if acronym=='RPM' and target is not None:
             angle=math.radians(225-270*max(0,min(1,(target-low)/(high-low))))
             target_color='#888888' if acronym in stale_keys else IDLE_TARGET_COLOR

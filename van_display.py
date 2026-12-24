@@ -330,6 +330,8 @@ class VanDisplay:
         self.offline=offline or setup_only
         self.log_directory=log_directory
         self.settings = settings or AppConfig.load()
+        from g2500_aldl.gauge_history import GaugeHistory
+        self.gauge_history=GaugeHistory(log_directory or application_directory(),self.settings.decoder)
         from g2500_aldl.maps import ObservedMaps
         self.maps=ObservedMaps(log_directory or application_directory(),self.settings.decoder.data_standard)
         self.root.title(self.settings.title+' - '+self.settings.connection_label+' - '+__version__)
@@ -457,6 +459,9 @@ class VanDisplay:
         try:
             if change.get('previous_log_error'):self.previous_log_errors.append(change['previous_log_error'])
             self.settings=change['settings']
+            self.gauge_history.request_close()
+            from g2500_aldl.gauge_history import GaugeHistory
+            self.gauge_history=GaugeHistory(self.log_directory or application_directory(),self.settings.decoder)
             self.root.title(self.settings.title+' - '+self.settings.connection_label+' - '+__version__)
             self.history.clear();self.recorded_history=None
             self.frame_times.clear();self.drp_average=ReferencePulseAverage()
@@ -538,7 +543,7 @@ class VanDisplay:
             from g2500_aldl.nominals import sensor_references
             from g2500_aldl.rpm_reference import rpm_warning_reference
             references=sensor_references(self.settings.decoder,self.settings.vehicle,self.latest_snapshot)
-            draw(self.canvas,self.latest_snapshot,status,status_color=self.data_status_color(),temperature_reference=references.get('Coolant Temp',''),nominal_references=reference_labels(references),rpm_warning=rpm_warning_reference(self.settings.vehicle))
+            draw(self.canvas,self.latest_snapshot,status,status_color=self.data_status_color(),temperature_reference=references.get('Coolant Temp',''),nominal_references=reference_labels(references),rpm_warning=rpm_warning_reference(self.settings.vehicle),observed_ranges=self.gauge_history.ranges(self.latest_snapshot))
             return
         c=self.canvas
         w,h=c.winfo_width(),c.winfo_height()
@@ -800,6 +805,7 @@ class VanDisplay:
                     self.recorded_history=None
                 self.latest_o2_voltage=snapshot.oxygen_voltage
                 self.latest_snapshot=snapshot
+                self.gauge_history.observe(snapshot)
                 if self.last_frame is None or received-self.last_frame>4:self.knock_previous=None
                 count=knock_count(snapshot)
                 knock_sample_color=knock_color(count,self.knock_previous)
@@ -919,6 +925,7 @@ class VanDisplay:
 
     def close(self):
         if self.closing:return
+        self.gauge_history.request_close()
         pulse=getattr(getattr(self,'config_view',None),'save_pulse',None)
         if pulse is not None:pulse.stop()
         if getattr(self,'poll_timer',None):self.root.after_cancel(self.poll_timer)
