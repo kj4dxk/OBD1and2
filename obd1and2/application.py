@@ -53,7 +53,8 @@ class Application:
         from .archive import ArchiveService
         base=application_directory()
         database=ArchiveService(base/'OBD1and2-database'/'diagnostics.sqlite3',
-                                log_roots=(base/'OBD1and2-ALDL',base))
+                                log_roots=(base/'OBD1and2-ALDL',base,
+                                           base/'OBD1and2-ALDL'/'1227747'/'logs'))
         if mode=='obd1':
             from g2500_aldl.selection import selection_required
             from g2500_aldl.storage import application_directory

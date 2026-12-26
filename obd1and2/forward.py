@@ -201,6 +201,8 @@ class ForwardService:
         base=self.folder.parent
         errors=[]
         paths=set((base/'OBD1and2-ALDL').glob('*_LOG.txt'))|set(base.glob('OBD2_*_LOG.jsonl'))
+        truck_logs=base/'OBD1and2-ALDL'/'1227747'/'logs'
+        paths.update(truck_logs.glob('*_LOG.txt'))
         paths.update(Path(r[0]) for r in queue.db.execute('SELECT path FROM files')
                      if r[0].endswith('_LOG.txt') or r[0].endswith('_LOG.jsonl'))
         try:
@@ -212,6 +214,7 @@ class ForwardService:
             if str(path).startswith('\\\\'):continue
             try:
                 if path.parent==base/'OBD1and2-ALDL':relative='raw/ALDL/'+path.name
+                elif path.parent==truck_logs:relative='raw/ALDL/1227747/'+path.name
                 elif path.parent==base and path.name.startswith('OBD2_'):relative='raw/OBD-II/'+path.name
                 else:relative='raw/imported/'+sha(str(path.parent).encode())[:12]+'/'+path.name
                 queue.stage_file(path,relative)

@@ -42,6 +42,8 @@ def sensor_references(config,vehicle,snapshot=None):
     if 'g2500' in description and engine.startswith('5.7'):values.update(G2500)
     if 'c1500' in description and engine.startswith('5.7') and year=='1991':
         values.update({'RPM':'525 RPM','IAC':'5-30 steps'})
+    from .c1500 import supports_vehicle,COMPARISON_REFERENCES
+    if supports_vehicle(config):values.update(COMPARISON_REFERENCES)
     # Where available, the ECM command is the reference for otherwise unresolved
     # idle RPM. Do not substitute a mechanical minimum-air adjustment setting.
     if 'RPM' not in values and snapshot is not None:

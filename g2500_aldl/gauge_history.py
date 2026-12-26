@@ -12,8 +12,9 @@ from .gauges import readings
 
 class GaugeHistory:
     """Background saved-log scan plus live bounds; never owns a vehicle adapter."""
-    def __init__(self,directory,config,interval=15):
+    def __init__(self,directory,config,interval=15,extra_directories=()):
         self.directory=Path(directory);self.config=config;self.interval=interval
+        self.extra_directories=tuple(map(Path,extra_directories))
         self._lock=threading.Lock();self._stop=threading.Event();self.done=threading.Event()
         self._ranges={};self._files={};self._errors={}
         self._thread=threading.Thread(target=self._run,name='ALDL gauge recorded ranges',daemon=True)
@@ -40,7 +41,8 @@ class GaugeHistory:
 
     def scan(self):
         # One owner calls scan(); readers/observe() share only bounded dictionaries.
-        for path in sorted(self.directory.glob('*_LOG.txt')):
+        paths={p for folder in (self.directory,*self.extra_directories) for p in folder.glob('*_LOG.txt')}
+        for path in sorted(paths):
             if self._stop.is_set():return
             try:
                 stat=path.stat();stamp=(stat.st_size,stat.st_mtime_ns)

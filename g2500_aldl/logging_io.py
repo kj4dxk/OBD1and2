@@ -33,17 +33,33 @@ def most_recent_log(directory):
                 if re.fullmatch(r'\d{8}_\d{6}_LOG\.txt',p.name) and p.is_file()),
                key=lambda p:p.name,default=None)
 
-def format_log_row(snapshot,elapsed):
+def format_log_row(snapshot,elapsed,derived_values=()):
     values=[f'{elapsed:.1f}',*(str(value) for value in snapshot.raw_fields.values())]
     sensors=_sensor_columns(snapshot,'us')
     for name in (sensors if snapshot.data_standard.startswith('legacy_') else SENSOR_NAMES):
         value,decimals=sensors[name]
         values.append('' if value is None else f'{value:.{decimals}f}')
+    values.extend(str(value) for value in derived_values)
     for groups in snapshot.definitions:
         for register,labels in groups.items():
             raw=snapshot.register(register) if snapshot.data_standard.startswith('legacy_') else snapshot.raw_fields[register]
             values.extend(str(int(bool(raw&(1<<bit)))) for bit in range(len(labels)))
     return ('\t'.join(values)+'\r\n').encode('utf-8')
+
+
+def log_header(config=None,derived_columns=()):
+    if config is None and not derived_columns:return HEADER_BYTES
+    fields=config.fields if config else FIELDS
+    if config is not None and config.data_standard.startswith('legacy_'):
+        from .legacy import profile
+        sensor_names=profile(config.data_standard)['sensors']
+    else:sensor_names=SENSOR_NAMES
+    definitions=config.definitions if config else (FLAG_LABELS,DTC_LABELS)
+    columns=('Time',*('RAW:'+n for n in fields),*('SENSOR:'+n for n in sensor_names),
+             *('DERIVED:'+n for n in derived_columns),
+             *(flag_column(register,label,bit,labels) for groups in definitions
+               for register,labels in groups.items() for bit,label in enumerate(labels)))
+    return ('\t'.join(columns)+'\r\n').encode('utf-8')
 
 class WinALDLLogger:
     """Default-on async logging. Existing files are never overwritten.
@@ -114,18 +130,7 @@ class WinALDLLogger:
                               f'tps_min_voltage = {cfg.tps_min_voltage}\ntps_max_voltage = {cfg.tps_max_voltage}\n')
                     with path.with_suffix('.meta.toml').open('x',encoding='utf-8') as meta:
                         meta.write(metadata);meta.flush();os.fsync(meta.fileno())
-                header=HEADER_BYTES
-                if self.decoder_config is not None:
-                    cfg=self.decoder_config
-                    fields=cfg.fields
-                    if cfg.data_standard.startswith('legacy_'):
-                        from .legacy import profile
-                        sensor_names=profile(cfg.data_standard)['sensors']
-                    else:sensor_names=SENSOR_NAMES
-                    columns=('Time',*('RAW:'+n for n in fields),*('SENSOR:'+n for n in sensor_names),
-                             *(flag_column(register,label,bit,labels) for groups in cfg.definitions
-                               for register,labels in groups.items() for bit,label in enumerate(labels)))
-                    header=('\t'.join(columns)+'\r\n').encode('utf-8')
+                header=log_header(self.decoder_config,getattr(self,'derived_columns',()))
                 self._write_all(file,header);file.flush();os.fsync(file.fileno())
             except BaseException:
                 try:file.close()

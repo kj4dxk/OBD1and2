@@ -6,7 +6,7 @@
 
 [Release notes, portable ZIP, source and checksums](https://github.com/kj4dxk/OBD1and2/releases/latest).
 
-Current version: **2026.12.25.2208**.
+Current version: **2026.12.25.2231**.
 
 Windows diagnostics for **OBD-I GM ALDL** and **generic OBD-II through OBDLink**.
 
@@ -17,6 +17,11 @@ Independent source copy of [ALDLai](https://github.com/kj4dxk/ALDLai), preservin
 *Example data for illustration; live vehicle communication depends on the selected adapter and vehicle.*
 
 See [ALDL timing, O2 crossing rate, rolling and session REF activity by RPM and fuel learning](docs/ALDL-Stream.md) under **Maps → ALDL** for A058 and A179.
+
+The **1227747 ECM family**, including its Manual/Not listed selection, also
+offers an **AI Advisor**, estimated stumble events, TPS voltage and restart-split
+logs. These additions were adapted from the 1991 C1500 application; other ECM
+families keep their existing behavior. [Scope, comparison references and details](docs/C1500-Integration.md).
 
 ## Getting started
 

@@ -26,7 +26,7 @@ class NominalTests(unittest.TestCase):
         self.assertEqual(sensor_references(DecoderConfig(data_standard='legacy_1'),{})['BPW'],'')
         self.assertEqual(sensor_references(DecoderConfig(data_standard='legacy_3'),{})['BPW'],'')
         self.assertEqual(sensor_references(DecoderConfig(data_standard='legacy_8'),{})['RPM'],'825-975 RPM')
-        self.assertEqual(sensor_references(DecoderConfig(data_standard='a058'),dict(year=1991,model='GMC C1500 TBI',engine='5.7L TBI'))['RPM'],'525 RPM')
+        self.assertEqual(sensor_references(DecoderConfig(data_standard='a058'),dict(year=1991,model='GMC C1500 TBI',engine='5.7L TBI'))['RPM'],'550-650 RPM')
         self.assertEqual(sensor_references(DecoderConfig(data_standard='a179'),dict(model='G2500',engine='5.7L TBI'))['IAC'],'5-30 steps')
         refs=sensor_references(DecoderConfig(data_standard='legacy_13'),{},SimpleNamespace(sensors={'Idle RPM':637.5}))
         self.assertEqual(refs['RPM'],'637.5 RPM')

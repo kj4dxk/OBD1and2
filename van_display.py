@@ -179,7 +179,7 @@ def flag_relevance(snapshot):
     return relevance
 
 
-def display_values(snapshot, latest=False):
+def display_values(snapshot, latest=False, show_tps_voltage=False):
     if snapshot.data_standard.startswith('legacy_'):
         from g2500_aldl.legacy import sensor_unit
         values=[]
@@ -190,6 +190,10 @@ def display_values(snapshot, latest=False):
             text='—' if value is None else str(value) if isinstance(value,int) else f'{value:.3f}'
             if value is not None and latest:
                 text+=' '+unit if unit else ''
+                if show_tps_voltage and name=='TPS':
+                    from g2500_aldl.c1500 import measurements
+                    voltage=measurements(snapshot).tps_voltage
+                    if voltage is not None:text+=f' ({voltage:.2f}V)'
                 if name=='O2':text+=' lean' if value<.45 else ' rich' if value>.45 else ' reference'
             values.append(text)
         return values+[f.set for f in snapshot.flags]+[dtc_text(snapshot)]
@@ -205,6 +209,8 @@ def display_values(snapshot, latest=False):
             mixture = 'lean' if value < 0.45 else 'rich' if value > 0.45 else 'reference'
             text = f'{value:.2f} V {mixture}'
             values.append(text)
+        elif latest and show_tps_voltage and attribute=='tps_percent':
+            values.append(f'{text} % ({snapshot.tps_voltage:.2f}V)')
         else:
             values.append(text + (' '+unit if latest and unit else ''))
     values += [bool(snapshot.raw_fields[register] & (1 << bit))
@@ -298,7 +304,8 @@ def receive(stop, messages, logger, mqtt=None, settings=None,maps=None):
                             logger.submit(snapshot,received)
                             if mqtt is not None:mqtt.submit(snapshot,received)
                             timestamp=(datetime.now()-timedelta(seconds=max(0,time.monotonic()-received))).strftime('%H:%M:%S')
-                            messages.put(('frame',(timestamp,snapshot,received)))
+                            features=(logger.live_features(received),) if hasattr(logger,'live_features') else ()
+                            messages.put(('frame',(timestamp,snapshot,received)+features))
         except Exception as exc:
             if not stop.is_set():
                 messages.put(('connection',False))
@@ -331,7 +338,9 @@ class VanDisplay:
         self.log_directory=log_directory
         self.settings = settings or AppConfig.load()
         from g2500_aldl.gauge_history import GaugeHistory
-        self.gauge_history=GaugeHistory(log_directory or application_directory(),self.settings.decoder)
+        from g2500_aldl.c1500_logging import log_directory as family_log_directory
+        extras=(family_log_directory(self.settings,log_directory),) if self.features_enabled else ()
+        self.gauge_history=GaugeHistory(log_directory or application_directory(),self.settings.decoder,extra_directories=extras)
         from g2500_aldl.maps import ObservedMaps
         self.maps=ObservedMaps(log_directory or application_directory(),self.settings.decoder.data_standard)
         self.root.title(self.settings.title+' - '+self.settings.connection_label+' - '+__version__)
@@ -357,20 +366,11 @@ class VanDisplay:
         self.menu_button.lift()
         self.nav_buttons={};self.nav_indicators={}
         self.nav_rows={}
-        self.nav_icons={'Dashboard':'\ue80f','Focused':'\ue71d','Gauges':'\ue9d9','Maps':'\ue80a','Log':'\ue8a5','Database':'\ue8f1','Config':'\ue713','Specification':'\ue8a5','Clear Faults':'\ue7ba'}
+        self.nav_icons={'Dashboard':'\ue80f','Focused':'\ue71d','Gauges':'\ue9d9','Maps':'\ue80a','Log':'\ue8a5','Database':'\ue8f1','Config':'\ue713','Specification':'\ue8a5','Clear Faults':'\ue7ba','AI Advisor':'\ue99a'}
         for name,command in [('Config',self.configure_vehicle),('Dashboard',self.show_dashboard),('Focused',self.show_focused),('Gauges',self.show_gauges),('Maps',self.show_maps),
                              ('Log',self.show_log),*([('Database',self.show_database)] if self.database is not None else []),('Specification',self.open_specification),('Clear Faults',self.clear_faults)]:
-            row=tk.Frame(self.sidebar,bg='#202020',height=self.touch_target);row.pack(fill='x',padx=8,pady=3)
-            row.pack_propagate(False)
-            self.nav_rows[name]=row
-            indicator=tk.Frame(row,bg='#202020',width=3);indicator.pack(side='left',fill='y',pady=10)
-            button=tk.Button(row,text=name,command=command,bg='#202020',fg='#ffffff',
-                             activebackground='#383838',activeforeground='#ffffff',relief='flat',
-                             borderwidth=0,anchor='w',padx=12,pady=12,font=('Segoe UI',-pixels(root,15)),takefocus=True)
-            button.pack(side='left',fill='both',expand=True)
-            button.bind('<Enter>',lambda event,label=name:self.show_nav_hint(event.widget,label))
-            button.bind('<Leave>',lambda event:self.hide_nav_hint())
-            self.nav_buttons[name]=button;self.nav_indicators[name]=indicator
+            self.add_navigation(name,command)
+        if self.features_enabled:self.add_navigation('AI Advisor',self.show_advisor,before=self.nav_rows['Log'])
         self.sidebar_version=tk.Label(self.sidebar,text=__version__+'\n'+self.settings.connection_label,bg='#202020',fg='#999999',
                  font=('Segoe UI',-11),anchor='w',justify='left')
         self.sidebar_version.pack(side='bottom',fill='x',padx=18,pady=18)
@@ -417,11 +417,14 @@ class VanDisplay:
         self.closing = False
         self.restart_settings=None
         self.previous_log_errors=[]
-        self.logger=WinALDLLogger(directory=log_directory,decoder_config=self.settings.decoder)
+        from g2500_aldl.c1500_logging import make_logger
+        self.reset_disturbance()
+        self.logger=make_logger(self.settings,directory=log_directory)
         self.start_mqtt()
         def restore_history(directory,decoder,messages):
             try:
                 directories=[directory] if log_directory is not None else [directory,documents_directory()/'WinALDL']
+                if self.features_enabled:directories.insert(0,self.logger.directory)
                 saved=newest_history_in(directories,decoder)
                 messages.put(('recorded',saved))
             except (OSError,ValueError):
@@ -461,20 +464,82 @@ class VanDisplay:
             self.settings=change['settings']
             self.gauge_history.request_close()
             from g2500_aldl.gauge_history import GaugeHistory
-            self.gauge_history=GaugeHistory(self.log_directory or application_directory(),self.settings.decoder)
+            from g2500_aldl.c1500_logging import log_directory as family_log_directory
+            extras=(family_log_directory(self.settings,self.log_directory),) if self.features_enabled else ()
+            self.gauge_history=GaugeHistory(self.log_directory or application_directory(),self.settings.decoder,extra_directories=extras)
             self.root.title(self.settings.title+' - '+self.settings.connection_label+' - '+__version__)
             self.history.clear();self.recorded_history=None
             self.frame_times.clear();self.drp_average=ReferencePulseAverage()
             self.last_frame=None;self.frame_count=0;self.latest_o2_voltage=None
             self.latest_snapshot=None
-            self.logger=WinALDLLogger(directory=self.log_directory,decoder_config=self.settings.decoder,
-                                     started=change['received'])
+            from g2500_aldl.c1500_logging import make_logger
+            self.reset_disturbance()
+            self.logger=make_logger(self.settings,directory=self.log_directory,started=change['received'])
+            self.refresh_feature_scope()
             self.start_mqtt()
             change.update(logger=self.logger,mqtt=self.mqtt)
         except Exception as exc:
             change['error']=str(exc)
         finally:
             change['ready'].set()
+
+    @property
+    def features_enabled(self):
+        from g2500_aldl.c1500 import supports_vehicle
+        return supports_vehicle(getattr(getattr(self,'settings',None),'decoder',None))
+
+    def add_navigation(self,name,command,before=None):
+        from g2500_aldl.touch_ui import pixels
+        row=tk.Frame(self.sidebar,bg='#202020',height=self.touch_target)
+        options=dict(fill='x',padx=8,pady=3)
+        if before is not None:options['before']=before
+        row.pack(**options);row.pack_propagate(False);self.nav_rows[name]=row
+        indicator=tk.Frame(row,bg='#202020',width=3);indicator.pack(side='left',fill='y',pady=10)
+        button=tk.Button(row,text=name,command=command,bg='#202020',fg='#ffffff',
+            activebackground='#383838',activeforeground='#ffffff',relief='flat',borderwidth=0,
+            anchor='w',padx=12,pady=12,font=('Segoe UI',-pixels(self.root,15)),takefocus=True)
+        button.pack(side='left',fill='both',expand=True)
+        button.bind('<Enter>',lambda event:self.show_nav_hint(event.widget,name))
+        button.bind('<Leave>',lambda event:self.hide_nav_hint())
+        self.nav_buttons[name]=button;self.nav_indicators[name]=indicator
+
+    def refresh_feature_scope(self):
+        # The auto-profile transition must add/remove the whole feature surface.
+        if 'AI Advisor' in self.pages:self.pages.pop('AI Advisor').destroy()
+        if self.active_page=='AI Advisor':self.show_focused()
+        if self.features_enabled and 'AI Advisor' not in self.nav_buttons:
+            self.add_navigation('AI Advisor',self.show_advisor,before=self.nav_rows['Log'])
+        elif not self.features_enabled and 'AI Advisor' in self.nav_buttons:
+            self.nav_rows.pop('AI Advisor').destroy()
+            self.nav_buttons.pop('AI Advisor');self.nav_indicators.pop('AI Advisor')
+        self.update_sidebar()
+
+    def reset_disturbance(self):
+        from g2500_aldl.c1500_advisor import MisfireDetector
+        self.disturbance_detector=MisfireDetector() if self.features_enabled else None
+        self.truck_seen_running=self.truck_stopped=False
+
+    def feature_sample(self,snapshot,received,recorded_count=None):
+        if not self.features_enabled:return ()
+        from g2500_aldl.c1500 import measurements
+        if self.disturbance_detector is None:self.reset_disturbance()
+        s=measurements(snapshot)
+        if s.rpm>0 and self.truck_seen_running and self.truck_stopped:self.disturbance_detector.reset()
+        if s.rpm>0:self.truck_seen_running,self.truck_stopped=True,False
+        else:self.truck_stopped=self.truck_seen_running
+        active,count=self.disturbance_detector.update(s.rpm,s.map_kpa,s.tps_percent,s.oxygen_voltage,received)
+        if recorded_count is not None:
+            try:count=max(0,int(recorded_count))
+            except (TypeError,ValueError):pass
+        return s.tps_voltage,(active,count)
+
+    def show_advisor(self):
+        if not self.features_enabled:return
+        if 'AI Advisor' not in self.pages:
+            from g2500_aldl.c1500_advisor_view import AdvisorPage
+            self.pages['AI Advisor']=AdvisorPage(self.view_host,self.settings,self.logger)
+        self.show_page('AI Advisor')
+        self.pages['AI Advisor'].start('local')
 
     def work_area(self):
         try:
@@ -506,6 +571,8 @@ class VanDisplay:
             rows=[('section','FAULT CODES'),('dtc','DTC',''),('section','DECODED SENSOR DATA - WinALDL interpretation')]
             for i,name in enumerate(p['sensors']):
                 rows.append(('data',short_label(name),full_label(NAMES.get(name,(name,''))[0]),i))
+                if self.features_enabled and name in ('Knock counter','KNOCK_CNT'):
+                    rows.append(('derived','Stumble Cnt','Estimated Stumble Events (RPM/MAP)',-2))
             rows.append(('section','STATUS FLAGS - green=1; red ring=0; gray=N/A'))
             for i,(reg,bit,label) in enumerate((reg,b,label) for reg,labels in p['flags'].items() for b,label in enumerate(labels)):
                 short=f'{reg.split(" (")[0]} b{bit}'
@@ -521,6 +588,8 @@ class VanDisplay:
         for i,(name,full,_,_) in enumerate(SENSORS):
             if c1500 and i>=13:continue
             rows.append(('data',short_label(name),full_label(full),i))
+            if self.features_enabled and name=='KNOCK_CNT':
+                rows.append(('derived','Stumble Cnt','Estimated Stumble Events (RPM/MAP)',-2))
             if name=='O2':
                 rows.append(('flag',f'{rich[0]} b{rich[1]}',full_label(rich[3]),len(SENSORS)+rich_index,rich[0],rich[1]))
         rows += [('section','STATUS FLAGS - green=1; red ring=0; gray=N/A')]
@@ -579,6 +648,7 @@ class VanDisplay:
         nominal_start=acronym_width+name_width
         start=nominal_start+nominal_width
         value_width=max(80,measure.measure('0.97 V rich')+14,measure.measure('255 counts')+14)
+        if self.features_enabled:value_width=max(value_width,measure.measure('0.0 % (0.58V)')+14)
         columns=max(1,int((w-start)/value_width))
         value_width=(w-start)/columns
         boundaries=[0,acronym_width,nominal_start,start]+[start+value_width*i for i in range(1,columns+1)]
@@ -614,7 +684,7 @@ class VanDisplay:
                 unused=row[0]=='flag' and any(term in row[2].casefold() for term in ('not used','unused'))
                 if unused:nominal=''
                 elif row[0]=='data':nominal=references[names[value_row]]
-                elif row[0]=='derived':nominal=''
+                elif row[0]=='derived':nominal='0 events' if row[3]==-2 else ''
                 elif legacy:nominal=flag_reference(self.settings.decoder.definitions[0][row[4]][row[5]])
                 else:nominal=FLAG_NOMINALS[value_row-len(SENSORS)]
                 mirror_nominal=not unused and row[0]=='flag' and bool(self.history)
@@ -646,7 +716,11 @@ class VanDisplay:
                 else:
                     self.text(nominal_start+5,yy+row_height/2,nominal,nominal_width-10,font)
                 for j in range(0 if unused else min(columns,len(self.history))):
-                    value=(f'{self.history[j][4]:.1f}'+(' %' if j==0 else '')) if row[0]=='derived' else self.history[j][2 if j==0 else 1][value_row]
+                    if row[0]=='derived' and row[3]==-2:
+                        active,count=self.history[j][8] if len(self.history[j])>8 else (False,None)
+                        value='N/A' if count is None else str(count)+(' events' if j==0 else '')
+                    else:
+                        value=(f'{self.history[j][4]:.1f}'+(' %' if j==0 else '')) if row[0]=='derived' else self.history[j][2 if j==0 else 1][value_row]
                     if row[0]=='flag':
                         radius=min(8,row_height*0.28)
                         cx=start+(j+0.5)*value_width
@@ -660,7 +734,14 @@ class VanDisplay:
                         self.draw_binary(cx,cy,value,relevant,rich_bit,row_height)
                     else:
                         color=GREEN
-                        if row[1]=='O2':
+                        if row[0]=='derived' and row[3]==-2:
+                            active,count=self.history[j][8] if len(self.history[j])>8 else (False,None)
+                            color=IRRELEVANT if count is None else '#ff3030' if active else O2_RICH if count else GREEN
+                        elif self.features_enabled and row[0]=='data' and names[value_row]=='TPS':
+                            from g2500_aldl.c1500 import tps_calibration_color
+                            voltage=self.history[j][7] if len(self.history[j])>7 else None
+                            color=tps_calibration_color(float(self.history[j][1][value_row]),voltage)
+                        elif row[1]=='O2':
                             # Each history cell carries its own voltage; never use
                             # the newest sample to color older measurements.
                             voltage=float(self.history[j][1][value_row])
@@ -695,6 +776,9 @@ class VanDisplay:
         if focused:return
         log=self.logger.status()
         log_text=(log['error'] if log['error'] else f"LOGGING: {log['written']} saved / {log['pending']} queued  |  {log['path']}")
+        if self.features_enabled and not log['error']:
+            if log.get('state')=='armed':log_text='LOGGING: Armed — waiting for valid ECU data'
+            elif log.get('state')=='engine_stopped':log_text='LOGGING: Engine stopped; retaining ECU data  |  '+log_text
         if self.previous_log_errors:log_text+='  |  EARLIER LOG: '+self.previous_log_errors[-1]
         if self.maps.error:log_text+=' | '+self.maps.error
         if log['dropped']:log_text+=f"  |  UNSAVED: {log['dropped']}"
@@ -773,6 +857,7 @@ class VanDisplay:
                 self.activate_profile(value)
             elif kind=='connection':
                 self.link_connected=bool(value)
+                self.reset_disturbance()
                 # Previous-session frames cannot establish this connection's state.
                 self.last_frame=None
                 self.knock_previous=None
@@ -799,10 +884,11 @@ class VanDisplay:
                     self.connect_button.configure(state='normal')
             elif kind=='frame':
                 self.link_connected=True
-                timestamp,snapshot,received=value
+                timestamp,snapshot,received=value[:3]
                 if self.recorded_history is not None:
                     self.history.clear();self.drp_average=ReferencePulseAverage()
                     self.recorded_history=None
+                    self.reset_disturbance()
                 self.latest_o2_voltage=snapshot.oxygen_voltage
                 self.latest_snapshot=snapshot
                 self.gauge_history.observe(snapshot)
@@ -810,10 +896,11 @@ class VanDisplay:
                 count=knock_count(snapshot)
                 knock_sample_color=knock_color(count,self.knock_previous)
                 self.knock_previous=count
-                self.history.appendleft((timestamp,display_values(snapshot),display_values(snapshot,latest=True),
+                features=(value[3] if len(value)>3 else None) or self.feature_sample(snapshot,received)
+                self.history.appendleft((timestamp,display_values(snapshot),display_values(snapshot,latest=True,show_tps_voltage=self.features_enabled),
                                          flag_relevance(snapshot),
                                          self.drp_average.add(received,bool(snapshot.raw_fields.get('MW2',0) & 4)),
-                                         target_rpm_color(snapshot),knock_sample_color))
+                                         target_rpm_color(snapshot),knock_sample_color)+features)
                 # Do not average across a disconnected/stale reception gap.
                 if self.last_frame is not None and received-self.last_frame>4:
                     self.frame_times.clear()
@@ -864,14 +951,16 @@ class VanDisplay:
         self.history.clear()
         average=ReferencePulseAverage()
         previous=None
+        self.reset_disturbance()
         for row in saved.rows:
             snapshot=row.snapshot
             count=knock_count(snapshot)
             self.history.appendleft((saved.timestamp(row).split(' ')[1],
-                                     display_values(snapshot),display_values(snapshot,latest=True),
+                                     display_values(snapshot),display_values(snapshot,latest=True,show_tps_voltage=self.features_enabled),
                                      flag_relevance(snapshot),
                                      average.add(row.time_seconds,bool(snapshot.raw_fields.get('MW2',0) & 4)),
-                                     target_rpm_color(snapshot),knock_color(count,previous)))
+                                     target_rpm_color(snapshot),knock_color(count,previous))
+                                    +self.feature_sample(snapshot,row.time_seconds,row.columns.get('DERIVED:MISFIRE_CNT')))
             previous=count
         self.latest_o2_voltage=saved.rows[-1].snapshot.oxygen_voltage
         self.latest_snapshot=saved.rows[-1].snapshot

@@ -45,7 +45,12 @@ and 5–30 for the V8s. Automatic specifications are in Drive; manual in Neutral
 Some listed engines command open-loop idle normally. These are controlled idle,
 not the mechanical minimum-air adjustment.
 
-The named 1991 C1500 5.7L / 700R4 selection uses 525 RPM and IAC 5–30 steps.
+The published table gives the named 1991 C1500 5.7L / 700R4 selection
+525 RPM and IAC 5–30 steps under its stated conditions. The 1227747-family
+integration displays contributed comparison ranges of 550–650 RPM and
+10–40 steps instead; these are not newly verified factory limits. Its other
+references, selection scope and limitations are described in
+[the integration notes](C1500-Integration.md).
 The named 1992 G2500 selection retains its previously researched references;
 see [existing source details and conditions](Nominal-References.txt).
 For other profiles that transmit an Idle RPM target, that command is used as

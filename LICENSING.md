@@ -50,3 +50,10 @@ The portable COM backend includes pySerial 3.5, copyright Chris Liechti,
 under BSD-3-Clause. Its upstream license is retained verbatim in
 `packaging/licenses/pyserial-LICENSE.txt` and bundled in the EXE and portable ZIP.
 Source: https://github.com/pyserial/pyserial/blob/v3.5/LICENSE.txt.
+
+The 1227747-family advisor, disturbance detector, session-logging and tuning
+helpers adapt contributions by Michael Donini from `michaeldonini/aldl`,
+commit `9c9ddb8026d3ca011bf5df1fb5b0c1a5854ba366`. Attribution, integration
+changes and scope are recorded in [docs/C1500-Integration.md](docs/C1500-Integration.md).
+Existing contributor and upstream terms are retained; kj4dxk's grant above
+does not assert additional rights over those contributions.

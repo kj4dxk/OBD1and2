@@ -33,6 +33,25 @@ def fixture(root):
 
 
 class ForwardTests(unittest.TestCase):
+    def test_1227747_subfolder_is_forwarded_even_without_database(self):
+        from g2500_aldl.c1500_logging import C1500Logger
+        from g2500_aldl.decoder import DecoderConfig
+        with tempfile.TemporaryDirectory() as td:
+            root=Path(td);folder=root/'OBD1and2-ALDL'/'1227747'/'logs'
+            config=DecoderConfig(data_standard='a058')
+            logger=C1500Logger(folder,decoder_config=config)
+            sample=bytearray(20);sample[7]=24
+            logger.submit(decode_frame(bytes(sample),config));self.assertTrue(logger.close())
+            db=root/'OBD1and2-database'/'diagnostics.sqlite3'
+            service=ForwardService(db,interval=.03,retry_seconds=.05)
+            service.configure(str(root/'nas'))
+            try:
+                target=root/'nas'/'raw'/'ALDL'/'1227747'/logger.path.name
+                wait_for(target.exists)
+                self.assertEqual(target.read_bytes(),logger.path.read_bytes())
+                self.assertTrue(target.with_suffix('.meta.toml').exists())
+            finally:service.close();self.assertTrue(service.sender_done.wait(3))
+
     def test_publish_checksums_and_preserves_unowned_conflict(self):
         with tempfile.TemporaryDirectory() as td:
             root=Path(td);blob=root/'blob';blob.write_bytes(b'new data')

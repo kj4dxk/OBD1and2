@@ -69,6 +69,41 @@ def smoke_test(output):
                 assert app.ui.page=='Config'
                 app.ui.close();root.mainloop()
                 report.update(unified_config=True,aldl_vehicle_chooser=True,same_window_switch=True)
+                # Exercise the optional family-specific modules in the frozen EXE.
+                from g2500_aldl.configuration import ensure_user_configuration,AppConfig
+                from g2500_aldl.selection import save_selection
+                from g2500_aldl.vehicle_catalog import APPLICATIONS
+                from g2500_aldl.decoder import decode_frame
+                from g2500_aldl.c1500_logging import C1500Logger
+                config=ensure_user_configuration(folder/'OBD1and2-ALDL'/'config.toml')
+                truck=next(a for a in APPLICATIONS if a.standard=='a058')
+                save_selection(truck,config)
+                root=tk.Tk();errors=[]
+                root.report_callback_exception=lambda cls,error,tb:errors.append(str(error))
+                ui=ALDLDisplay(root,lambda *args:None,settings=AppConfig.load(config),offline=True,
+                               log_directory=folder/'OBD1and2-ALDL')
+                assert isinstance(ui.logger,C1500Logger)
+                raw=bytearray(20);raw[7]=24;raw[8]=28;raw[14]=128;raw[18]=128
+                sample=decode_frame(bytes(raw),ui.settings.decoder)
+                received=time.monotonic();ui.logger.submit(sample,received)
+                ui.messages.put(('frame',('12:00:00',sample,received,ui.logger.live_features(received))))
+                root.after_cancel(ui.poll_timer);ui.poll()
+                root.update();ui.show_focused();root.update();ui.paint()
+                assert any(row[1]=='Stumble Cnt' for row in ui.rows())
+                assert 'V)' in ui.history[0][2][6]
+                deadline=time.monotonic()+5
+                while ui.logger.status()['written']<1 and time.monotonic()<deadline:root.update();time.sleep(.01)
+                assert ui.logger.status()['written']==1
+                ui.show_advisor();root.update()
+                assert 'AI Advisor' in ui.pages
+                deadline=time.monotonic()+5
+                page=ui.pages['AI Advisor']
+                while page.busy and time.monotonic()<deadline:root.update();time.sleep(.01)
+                assert not page.busy
+                assert 'Closed-loop oxygen feedback' in page.output.get('1.0','end')
+                assert not errors,errors
+                ui.close();root.mainloop()
+                report.update(c1500_family=True,c1500_advisor=True,c1500_derived_log=True)
     except Exception:
         import traceback
         report['ok']=False
