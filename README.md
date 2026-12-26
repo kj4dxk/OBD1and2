@@ -6,7 +6,7 @@
 
 [Release notes, portable ZIP, source and checksums](https://github.com/kj4dxk/OBD1and2/releases/latest).
 
-Current version: **2026.12.23.2135**.
+Current version: **2026.12.25.2208**.
 
 Windows diagnostics for **OBD-I GM ALDL** and **generic OBD-II through OBDLink**.
 

@@ -1,5 +1,10 @@
 # Release notes
 
+## 2026.12.25.2208
+
+- Fresh Windows standalone build of the current source, including white recorded gauge minima/maxima, cyan ECU idle-target markers, the vehicle-scoped RPM warning band, Focused startup and annotated database/store-and-forward.
+- No functional source changes from 2026.12.23.2135; updated release/version metadata and rebuilt the portable distribution.
+
 ## 2026.12.23.2135
 
 - Add white observed minimum/maximum marks to ALDL gauge dials, scoped to the selected decoder family and PROM/calibration. Read compatible saved logs in the background on startup and periodically; extend bounds from live samples immediately.
