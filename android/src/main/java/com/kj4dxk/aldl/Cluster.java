@@ -255,7 +255,9 @@ final class Cluster extends View {
         text(c,"OBD1and2",18,48,31,WHITE,178,false);
         text(c,source,216,46,22,source.equals("LIVE")?GREEN:AMBER,115,false);
         text(c,values.optString("stream","ALDL 160"),357,46,23,BLUE,143,false);
-        String info=source.equals("LIVE")||source.equals("STALE")
+        String info=source.equals("OFFLINE") ? "Last values / log stopped"
+                :source.equals("STALE") ? "No frames / log paused"
+                :source.equals("LIVE")
                 ?String.format(Locale.US,"%.1f s   /   %s Hz",age,source.equals("LIVE")?values.optString("hz","—"):"0")
                 :values.optString("loop","")+(values.has("loop")?" loop":"");
         text(c,info,510,46,22,GRAY,272,false);
@@ -305,7 +307,7 @@ final class Cluster extends View {
             detail(c,4,"Loop",values.optString("loop","—"));
             }
             detail(c,5,"Trouble codes",isObd()?count+" codes / "+array("unread").length()+" services unavailable":values.has("codes")?count+" reported in latest frame":"Waiting for data");
-            detail(c,6,"Log",values.optString("log","No active recording"));
+            detail(c,6,source.equals("LIVE")?"Log":"Last log",values.optString("log","No active recording"));
             detail(c,7,"Frame (hex)",values.optString("raw","—"));
             detail(c,8,"Protocol",isObd()?"OBD-II / read-only queries":"GM ALDL   /   160 baud   /   receive only");
             button(c,16,577,337,"USB and sample rate",false);
@@ -331,7 +333,7 @@ final class Cluster extends View {
     void resetPaging(){offset=0;}
     private void select(int i){
         if(i==7)activity.logsMenu();
-        else if(i==8){if(isObd())activity.spec();else activity.roadMenu();}
+        else if(i==8){if(isObd())activity.spec();else activity.advisor();}
         else {page=i;offset=0;}
         invalidate();
     }

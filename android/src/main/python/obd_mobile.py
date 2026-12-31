@@ -1,5 +1,5 @@
 """Android USB wrapper around the Windows OBDLink parser and SAE conversions."""
-from datetime import datetime
+from datetime import datetime, timezone, timedelta
 import json
 from pathlib import Path
 import time
@@ -96,7 +96,7 @@ class Scan:
             raise AdapterError('ECU stopped responding')
         now = time.monotonic()
         self.frames += 1
-        data = dict(ecus=[[name, len(items), ' '.join(f'{n:02X}' for n in sorted(items))]
+        data = dict(utc=datetime.now(timezone.utc).isoformat(timespec='milliseconds'), ecus=[[name, len(items), ' '.join(f'{n:02X}' for n in sorted(items))]
                           for name,items in self.support.items()], stream='OBD-II', prom=self.primary, dtcs=self.codes, frames=self.frames,
                     codes=[r[0]+' '+r[1] for r in self.codes], unread=self.errors, flags=self.monitors,
                     elapsed=round(now-self.started,2), hz=round(1/max(.001,now-self.last),2),
@@ -145,3 +145,33 @@ def sample():
                 '0A':'7E8 02 4A 00',
             }.get(command, 'OK')
     return Scan(Bench(),None).poll()
+
+
+def windows_export(source, destination):
+    """Expand Android snapshots into desktop records, including older files without UTC."""
+    source = Path(source)
+    start = datetime.strptime(source.name, '%Y%m%d_%H%M%S_%f_OBD2.jsonl')
+    with source.open(encoding='utf8') as inp, Path(destination).open('w', encoding='utf8') as out:
+        def emit(kind, **values):
+            out.write(json.dumps(dict(type=kind, time=stamp, **values), allow_nan=False) + '\n')
+
+        stamp = start.isoformat()
+        emit('metadata', format='OBD1and2-OBD2', format_version=1,
+             source='Android snapshots. Cached readings may repeat. Legacy times are estimated local times.')
+        for line in inp:
+            if not line.endswith('\n'):
+                break  # a capture may be appending its last cycle
+            frame = json.loads(line)
+            stamp = frame.get('utc') or (start + timedelta(seconds=frame['elapsed'])).isoformat()
+            for ecu, code, _, _, _, raw in frame['pids']:
+                pid = int(code, 16)
+                spec = PIDS[pid]
+                emit('pid', ecu=ecu, pid=pid, acronym=spec.acronym, name=spec.name,
+                     unit=spec.unit, value=decode_pid(pid, bytes.fromhex(raw)), raw_hex=raw, raw='')
+            groups = {}
+            for code, category, ecu, *_ in frame['dtcs']:
+                groups.setdefault((ecu, category.lower()), []).append(code)
+            for (ecu, category), codes in groups.items():
+                emit('dtc', ecu=ecu, category=category, codes=codes, raw='')
+            for category in frame['unread']:
+                emit('error', error=category + ' DTC service unavailable')

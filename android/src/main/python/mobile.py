@@ -106,10 +106,90 @@ def sample(length):
     return json.dumps(display(decode_frame(bytes(data[:length]), config(length))))
 
 
-def rows(path):
+def log_config(path):
     with Path(path).open(encoding="utf-8-sig", newline="") as f:
         size = sum(c.startswith("RAW:") for c in next(csv.reader(f, delimiter="\t"), []))
-    return read_winaldl_log(path, config(size))
+    return config(size)
+
+
+def rows(path):
+    return read_winaldl_log(path, log_config(path))
+
+
+def idle_outliers(samples):
+    """Learn the local warm-idle cluster with a bounded 5-nearest-neighbor model."""
+    from statistics import median
+    if len(samples) < 24:
+        return "Idle pattern check needs at least 24 warm idle frames."
+    # Robust scaling with minimum steps so quantization does not dominate.
+    columns = list(zip(*(values for _, values in samples)))
+    centers = [median(col) for col in columns]
+    scales = [max(floor, 1.4826 * median(abs(x - mid) for x in col))
+              for col, mid, floor in zip(columns, centers, (50, 3, 5, .3))]
+    points = [[(x - mid) / scale for x, mid, scale in zip(values, centers, scales)]
+              for _, values in samples]
+    scores = []
+    for a, b, c, d in points:
+        distances = sorted((a-x)**2 + (b-y)**2 + (c-z)**2 + (d-v)**2 for x,y,z,v in points)
+        scores.append(distances[5] ** .5)  # index zero includes the point itself
+    typical = median(scores)
+    threshold = max(4, typical + 4 * 1.4826 * median(abs(x - typical) for x in scores))
+    unusual = [i for i, score in enumerate(scores) if score > threshold]
+    if not unusual:
+        return f"No isolated patterns among {len(samples)} warm idle frames. This does not rule out faults."
+    idx = max(unusual, key=scores.__getitem__)
+    t, values = samples[idx]
+    return (f"{len(unusual)} unusual frames in the last {len(samples)} warm idle samples. "
+            f"Most isolated at {t:.1f} s: {values[0]} rpm, MAP {values[1]:.1f} kPa, "
+            f"IAC {values[2]} steps, {values[3]:.1f} V. Check for load changes before inferring a fault.")
+
+
+def advisor(path):
+    """Analyze a private ALDL log. Only decoded, allowlisted fields enter the query."""
+    from collections import deque
+    from types import SimpleNamespace
+    from g2500_aldl.c1500_advisor import analyze_log_locally
+    cfg = log_config(path)
+    pickup = cfg.data_standard == "a058"
+    vehicle = "1991 GMC C1500 A058" if pickup else "1992 GMC G2500 A179"
+    codes, idle = set(), deque(maxlen=256)
+    prom = None
+    count = 0
+    running = closed = 0
+    for row in read_winaldl_log(path, cfg):
+        s = row.snapshot
+        if prom is not None and prom != s.prom_id:
+            raise ValueError("Select a log with a single PROM.")
+        prom = s.prom_id
+        count += 1
+        codes.update(int(c.code) for c in s.trouble_codes if not c.reserved and c.code != 12)
+        if s.rpm >= 400:
+            running += 1
+            closed += int(s.closed_loop)
+            if s.rpm <= 1200 and not s.speed_mph and s.coolant_f >= 175 and s.tps_percent <= 2:
+                idle.append((row.time_seconds, (s.rpm, s.map_kpa, s.iac_steps, s.battery_voltage)))
+    if not count:
+        raise ValueError("No complete frames.")
+    summary = (f"{vehicle}, 5.7L TBI, {count} frames. Closed loop in {closed}/{running} running frames. "
+               f"DTCs excluding 12: {', '.join(map(str,sorted(codes))) or 'none'}. "
+               f"Last frame: {s.rpm} rpm, {s.speed_mph} mph, coolant {s.coolant_f:.1f} F, "
+               f"MAP {s.map_kpa:.1f} kPa, TPS {s.tps_percent:.1f}%, {s.battery_voltage:.1f} V, "
+               f"O2 {s.oxygen_voltage:.3f} V, BLM {s.block_learn}, INT {s.integrator} (128 neutral).")
+    if idle:
+        means = [sum(v)/len(v) for v in zip(*(values for _, values in idle))]
+        summary += (f" Last {len(idle)} warm idle averages: {means[0]:.0f} rpm, MAP {means[1]:.1f} kPa, "
+                    f"IAC {means[2]:.1f} steps, {means[3]:.1f} V.")
+    pattern = idle_outliers(idle)
+    report_text = summary
+    if pickup:
+        settings = SimpleNamespace(decoder=cfg, vehicle=dict(year=1991, make="GMC", model="C1500", engine="5.7L TBI"))
+        report_text = analyze_log_locally(path, settings)
+    prompt = ("Review this GM ALDL summary. Separate observations from possible causes, "
+              "prioritize diagnostic checks and state missing measurements. Do not infer misfires "
+              "from slow sampling or treat IAC steps as actual position. " + summary + " " + pattern)
+    return json.dumps(dict(report=report_text + "\n\nOffline idle pattern check (5 nearest neighbors)\n" + pattern,
+                           prompt=prompt))
+
 
 
 class Replay:

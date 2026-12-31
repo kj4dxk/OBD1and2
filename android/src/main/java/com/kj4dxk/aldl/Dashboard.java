@@ -22,9 +22,19 @@ public final class Dashboard extends Activity {
     private volatile int generation;
     private UsbManager manager;
     private UsbSerialPort pending;
+    private UsbDevice selectedDevice;
+    private final Runnable checkCable = new Runnable() {
+        @Override public void run() {
+            if (selectedDevice == null) return;
+            UsbDevice seen = manager.getDeviceList().get(selectedDevice.getDeviceName());
+            if (!selectedDevice.equals(seen)) disconnect("USB unplugged • logging stopped");
+            else ui.postDelayed(this, 1000);
+        }
+    };
     private PyObject core;
     private Cluster screen;
     private File logs, exporting;
+    private boolean windowsExport;
     private boolean ready, active, replaying, obd;
     private AppUpdates updates;
     boolean busyRecording(){return active || pending!=null || replaying;}
@@ -39,6 +49,7 @@ public final class Dashboard extends Activity {
         setContentView(screen);
         manager = (UsbManager)getSystemService(USB_SERVICE);
         IntentFilter filter = new IntentFilter(PERMISSION);
+        filter.addAction(UsbManager.ACTION_USB_DEVICE_DETACHED);
         if (Build.VERSION.SDK_INT >= 33) registerReceiver(permission, filter, RECEIVER_NOT_EXPORTED);
         else registerReceiver(permission, filter);
         logs = new File(getFilesDir(), "logs");
@@ -83,11 +94,15 @@ public final class Dashboard extends Activity {
 
     private void disconnect(String reason) {
         generation++;
+        selectedDevice = null;
+        ui.removeCallbacks(checkCable);
         pending = null;
         active = false;
         replaying = false;
         if (screen.source.equals("REPLAY")) screen.source = "SAVED";
-        if (screen.source.equals("LIVE")) screen.source = "STALE";
+        if ("LIVE".equals(screen.source) || "STALE".equals(screen.source))
+            screen.source = "OFFLINE";
+        screen.invalidate();
         screen.status = reason;
     }
 
@@ -102,6 +117,12 @@ public final class Dashboard extends Activity {
 
     private final BroadcastReceiver permission = new BroadcastReceiver() {
         @Override public void onReceive(Context context, Intent intent) {
+            if (UsbManager.ACTION_USB_DEVICE_DETACHED.equals(intent.getAction())) {
+                UsbDevice removed = intent.getParcelableExtra(UsbManager.EXTRA_DEVICE);
+                if (removed != null && removed.equals(selectedDevice))
+                    disconnect("USB unplugged • logging stopped");
+                return;
+            }
             UsbSerialPort port = pending;
             if (port == null || intent.getIntExtra("request", -1) != generation) return;
             pending = null;
@@ -199,6 +220,8 @@ public final class Dashboard extends Activity {
         disconnect("Waiting for permission");
         obd=useObd;
         UsbDevice dev=port.getDriver().getDevice();
+        selectedDevice = dev;
+        ui.postDelayed(checkCable, 1000);
         if(manager.hasPermission(dev))connect(port);
         else {
             pending=port;
@@ -245,7 +268,8 @@ public final class Dashboard extends Activity {
                 byte[] buf = new byte[4096];
                 while (generation == id) {
                     int n = port.read(buf, 250);
-                    if (n == 0) continue;
+                    if (id != generation) break;
+                    if (n <= 0) continue;
                     long stamp = SystemClock.elapsedRealtime();
                     String result = session.callAttr("feed", (Object)Arrays.copyOf(buf, n),
                             stamp / 1000.0).toString();
@@ -302,6 +326,61 @@ public final class Dashboard extends Activity {
                     (dialog,k)->replay(null,new File(logs,files[k]))).show();
             }
         }).show();
+    }
+
+    void advisor() {
+        if (!ready) return;
+        File[] files = logs.listFiles(f -> f.getName().endsWith("_LOG.txt")
+                || f.getName().equals("startup-history.txt"));
+        if (files == null || files.length == 0) {
+            new AlertDialog.Builder(this).setTitle("Offline Advisor")
+                    .setMessage("Record ALDL data or import a WinALDL file with Logs → Use WinALDL log at startup. Samples are never recorded.")
+                    .setPositiveButton("Logs", (d,i) -> logsMenu()).setNegativeButton("Close",null).show();
+            return;
+        }
+        Arrays.sort(files, Comparator.comparingLong(File::lastModified).reversed());
+        String[] options = new String[files.length + 1];
+        options[0] = "1991 road reports and bookmarks";
+        for (int i=0; i<files.length; i++)
+            options[i+1] = (i==0 ? "Analyze latest • " : "Analyze • ") + files[i].getName();
+        new AlertDialog.Builder(this).setTitle("Offline Advisor • choose an ALDL log")
+                .setItems(options, (dialog,i) -> {
+                    if (i==0) roadMenu();
+                    else analyze(files[i-1]);
+                }).show();
+    }
+
+    private void analyze(File file) {
+        toast("Analyzing on this device…");
+        new Thread(() -> {
+            try {
+                JSONObject result = new JSONObject(core.callAttr("advisor", file.getPath()).toString());
+                String report = result.getString("report"), prompt = result.getString("prompt");
+                ui.post(() -> {
+                    if (isDestroyed() || isFinishing()) return;
+                    new AlertDialog.Builder(this).setTitle("Offline Advisor • " + file.getName())
+                            .setMessage(report + "\n\nAsk Google sends only this summary. It may appear in browser history.\n\n" + prompt)
+                            .setPositiveButton("Ask Google", (d,i) -> google(prompt))
+                            .setNeutralButton("Copy prompt", (d,i) -> {
+                                getSystemService(ClipboardManager.class).setPrimaryClip(
+                                        ClipData.newPlainText("ALDL summary",prompt));
+                                toast("Prompt copied");
+                            }).setNegativeButton("Close",null).show();
+                });
+            } catch (Exception e) {
+                toast("Choose a completed A058 or A179 recording with one PROM.");
+            }
+        },"Offline ALDL Advisor").start();
+    }
+
+    private void google(String prompt) {
+        Uri url = Uri.parse("https://www.google.com/search").buildUpon()
+                .appendQueryParameter("udm","50").appendQueryParameter("q",prompt).build();
+        try {
+            startActivity(new Intent(Intent.ACTION_VIEW, url).addCategory(Intent.CATEGORY_BROWSABLE));
+        } catch (ActivityNotFoundException | SecurityException e) {
+            toast("No browser available. Use Copy prompt instead.");
+        }
     }
 
     void roadMenu() {
@@ -363,9 +442,21 @@ public final class Dashboard extends Activity {
         Arrays.sort(names, Collections.reverseOrder());
         new AlertDialog.Builder(this).setTitle("Export log").setItems(names, (d, i) -> {
             exporting = new File(logs, names[i]);
-            startActivityForResult(new Intent(Intent.ACTION_CREATE_DOCUMENT).setType("text/plain")
-                    .putExtra(Intent.EXTRA_TITLE, names[i]), 2);
+            if (names[i].endsWith("_OBD2.jsonl")) {
+                new AlertDialog.Builder(this).setTitle("OBD-II export format")
+                        .setItems(new String[]{"Windows OBD1and2", "Original Android snapshots"},
+                                (dialog, format) -> saveAs(format == 0)).show();
+            } else saveAs(false);
         }).show();
+    }
+
+    private void saveAs(boolean windows) {
+        windowsExport = windows;
+        String name = exporting.getName();
+        if (windows) name = "OBD2_" + name.replace("_OBD2.jsonl","_LOG.jsonl");
+        startActivityForResult(new Intent(Intent.ACTION_CREATE_DOCUMENT).setType(
+                name.endsWith(".jsonl") ? "application/octet-stream" : "text/plain")
+                .putExtra(Intent.EXTRA_TITLE, name), 2);
     }
 
     @Override protected void onActivityResult(int request, int code, Intent result) {
@@ -379,12 +470,22 @@ public final class Dashboard extends Activity {
         Uri uri = result.getData();
         if (request == 2 && exporting != null) {
             File file = exporting;
+            boolean windows = windowsExport;
             new Thread(() -> {
-                try (InputStream in = new FileInputStream(file);
-                     OutputStream out = getContentResolver().openOutputStream(uri)) {
-                    copy(in, out);
+                File tmp = null;
+                try {
+                    if (windows) {
+                        tmp = File.createTempFile("desktop", ".jsonl", getCacheDir());
+                        Python.getInstance().getModule("obd_mobile").callAttr(
+                                "windows_export", file.getPath(), tmp.getPath());
+                    }
+                    try (InputStream in = new FileInputStream(windows ? tmp : file);
+                         OutputStream out = getContentResolver().openOutputStream(uri)) {
+                        copy(in, out);
+                    }
                     toast("Log exported");
                 } catch (Exception e) { toast("Export failed"); }
+                finally { if (tmp != null) tmp.delete(); }
             }).start();
         } else if (request == 1) replay(uri,null);
         else if (request == 3) {

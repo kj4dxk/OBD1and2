@@ -63,6 +63,32 @@ class MobileTest(unittest.TestCase):
                 replay.close()
             self.assertEqual(len(list(Path(folder).glob('*_LOG.txt'))), 2)
 
+    def test_advisor_and_silent_cable(self):
+        for length in (20, 23):
+            with self.subTest(length=length), tempfile.TemporaryDirectory() as folder:
+                session = mobile.Session(folder)
+                raw = bytes(json.loads(mobile.sample(length))['octets'])
+                for i in range(4):
+                    frame = json.loads(session.feed(encode(raw), i * 1.5))
+                path = Path(folder) / frame['log']
+                original = path.read_bytes()
+                for t in (5, 11, 20):
+                    self.assertNotIn('rpm', json.loads(session.feed([], t)))
+                self.assertEqual(original, path.read_bytes())
+                self.assertEqual(len(list(Path(folder).iterdir())), 1)
+                result = json.loads(mobile.advisor(path))
+                self.assertIn(frame['stream'], result['prompt'])
+                self.assertNotIn(path.name, result['prompt'])
+                self.assertNotIn(frame['raw'], result['prompt'])
+                self.assertIn('Idle pattern check needs', result['report'])
+                self.assertEqual('Estimated stumble' in result['report'], length == 20)
+
+    def test_idle_neighbors(self):
+        samples = [(i, (600, 35, 25, 14)) for i in range(30)]
+        self.assertIn('No isolated', mobile.idle_outliers(samples))
+        samples.append((31, (1000, 60, 40, 12)))
+        self.assertIn('31.0 s', mobile.idle_outliers(samples))
+
     def test_fault_history_and_profile_isolation(self):
         history = mobile.Diagnostics()
         raw = bytearray(20)
@@ -111,6 +137,17 @@ class MobileTest(unittest.TestCase):
             replay=mobile.Replay(p)
             self.assertEqual(json.loads(replay.advance())['codes'], sample['codes'])
             replay.close()
+
+            from obd1and2.session import newest_recording
+            source = Path(tmp)/'20261231_120000_000001_OBD2.jsonl'
+            dest = Path(tmp)/'OBD2_20261231_120000_000001_LOG.jsonl'
+            sample.pop('utc', None)
+            source.write_text(json.dumps(sample)+'\n')
+            obd.windows_export(source, dest)
+            saved, pids = newest_recording(tmp)
+            self.assertEqual(saved, dest)
+            self.assertEqual(pids['7E8', 12]['value'], 1600)
+            self.assertIn('P0133', dest.read_text())
 
     def test_startup_example_is_not_a_recording(self):
         with tempfile.TemporaryDirectory() as folder:
