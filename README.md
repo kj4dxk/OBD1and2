@@ -1,5 +1,7 @@
 # OBD1and2
 
+[Android 10 tablet dashboard](android/) for A179 and A058 ALDL, including USB input and WinALDL log replay.
+
 ## [Download OBD1and2.exe — latest Windows x64 release](https://github.com/kj4dxk/OBD1and2/releases/latest/download/OBD1and2.exe)
 
 **Download and double-click. No Python or application installation needed.**
