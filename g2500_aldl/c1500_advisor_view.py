@@ -9,6 +9,27 @@ from .logging_io import most_recent_log
 from .touch_ui import pixels, touch_text
 
 
+def recording_status(settings, directory, path):
+    """Local status only. Never probe a port or put device details in an AI prompt."""
+    from .configuration import read_toml
+    active = settings.decoder.data_standard
+    port = getattr(settings, 'com_port', '') or 'No COM selected'
+    logs = 'Logs writable' if os.path.isdir(directory) and os.access(directory, os.W_OK) else 'Check log folder'
+    prefix = f'{port}  |  {logs}  |  '
+    if path is None:
+        return prefix + 'No recording', True
+    sidecar = path.with_suffix('.meta.toml')
+    try:
+        if not sidecar.is_file():
+            return prefix + f'No metadata, using {active}', True
+        recorded = read_toml(sidecar)['decoder']['data_standard']
+    except (OSError, ValueError, KeyError, TypeError):
+        return prefix + 'Check recording metadata', True
+    if recorded != active:
+        return prefix + f'Recorded {recorded}, selected {active}', True
+    return prefix + f'{active} profile matches', logs != 'Logs writable'
+
+
 class AdvisorPage(tk.Frame):
     def __init__(self, parent, settings, logger):
         require_vehicle(settings)
@@ -24,6 +45,10 @@ class AdvisorPage(tk.Frame):
             bg='#202020', fg='#bbbbbb', justify='left', anchor='w', wraplength=600)
         note.pack(fill='x', pady=(8, 12))
         note.bind('<Configure>', lambda event: note.configure(wraplength=max(150, event.width)))
+        self.status = tk.Label(self, bg='#202020', anchor='w', justify='left', wraplength=600)
+        self.status.pack(fill='x', pady=(0, 6))
+        self.status.bind('<Configure>', lambda e: self.status.configure(wraplength=max(150, e.width)))
+        self.refresh_status()
         bar = tk.Frame(self, bg='#202020');bar.pack(fill='x')
         self.buttons = []
         for label, action in [('Analyze Latest Log', 'local'), ('Ask Gemini', 'gemini'), ('Copy AI Prompt', 'copy')]:
@@ -44,13 +69,19 @@ class AdvisorPage(tk.Frame):
         self.output.configure(state='normal');self.output.delete('1.0', 'end')
         self.output.insert('1.0', text);self.output.configure(state='disabled')
 
+    def refresh_status(self):
+        try:
+            path = most_recent_log(self.logger.directory)
+            text, warning = recording_status(self.settings, self.logger.directory, path)
+        except OSError:
+            path, text, warning = None, 'Unable to read the log folder', True
+        self.status.configure(text=text, fg='#ffbf55' if warning else '#87dc9a')
+        return path
+
     def start(self, action):
         if self.busy or self.disposed:
             return
-        try:
-            path = most_recent_log(self.logger.directory)
-        except OSError as exc:
-            self.set_text('Unable to read the log folder: ' + str(exc));return
+        path = self.refresh_status()
         if path is None:
             self.set_text('No 1227747-family recording is available in this selection’s log folder yet.')
             return

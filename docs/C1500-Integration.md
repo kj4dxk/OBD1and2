@@ -5,6 +5,12 @@ Credit: Michael Donini, additions to the original ALDLai implementation.
 The integration retains upstream attribution and existing licensing; it does
 not claim additional rights over another contributor's work.
 
+## Follow-up comparison
+
+Michael Donini's replacement repository starts at [d5b6b73](https://github.com/michaeldonini/aldl/commit/d5b6b7344) and may require access. The earlier commit above identifies the original integration. The replacement has matching A058 conversions and serial framing.
+
+The Windows Advisor now shows the configured COM selection, log directory access and the latest recording's profile metadata. It refreshes when opened and before analysis. A configured port does not confirm a live connection. Existing family checks still reject incompatible recordings. Device details stay out of generated prompts.
+
 ## Selection and isolation
 
 At the owner's request these additions are enabled by the **ECM family**, not

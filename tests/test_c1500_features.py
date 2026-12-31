@@ -25,6 +25,23 @@ from g2500_aldl.vehicle_catalog import APPLICATIONS
 from van_display import VanDisplay, display_values
 
 
+class AdvisorStatusTest(unittest.TestCase):
+    def test_profile_checks(self):
+        from g2500_aldl.c1500_advisor_view import recording_status
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / 'sample.txt'
+            def status():
+                return recording_status(settings(), folder, path)
+            self.assertIn('No metadata', status()[0])
+            metadata = path.with_suffix('.meta.toml')
+            metadata.write_text('[decoder]\ndata_standard="a058"')
+            self.assertFalse(status()[1])
+            metadata.write_text('[decoder]\ndata_standard="a179"')
+            self.assertIn('Recorded a179', status()[0])
+            metadata.write_text('[')
+            self.assertTrue(status()[1])
+
+
 def snapshot(rpm=600, *, standard='a058', closed=True, knock=0, integrator=128):
     raw=bytearray(20)
     raw[3]=20;raw[4]=47;raw[6]=90;raw[7]=rpm//25;raw[8]=28
