@@ -11,6 +11,18 @@ Michael Donini's replacement repository starts at [d5b6b73](https://github.com/m
 
 The Windows Advisor now shows the configured COM selection, log directory access and the latest recording's profile metadata. It refreshes when opened and before analysis. A configured port does not confirm a live connection. Existing family checks still reject incompatible recordings. Device details stay out of generated prompts.
 
+## Road tests for published A058
+
+Based on Michael Donini's ALDL 0.4 work. On Windows select A058 and open AI Advisor. On Android open Source and choose 1991 C1500. The tools run locally. They leave the WinALDL rows intact.
+
+- Mark event records the time of the latest live sample. Keep the matching .marks.jsonl beside the log. Android exports these files separately.
+- Road report shows the PROM, estimated fuel cells, O2 activity, loop changes, events and five frames before each of the last five running-to-zero transitions. Key-off also counts. Gaps over four seconds break continuity.
+- Set baseline saves the chosen recording as A058-baseline.json in its folder. Choose a known-good run. Compare logs selects the current log first and the reference second. Differences are current minus reference. Different PROMs suppress cell comparisons.
+- Closed-loop O2 statistics require at least 400 rpm. Percentages count samples below 0.20 V or above 0.80 V. Crossings use the wrapping ECM counter over continuous intervals. These are clues, not sensor fault determinations.
+- Estimated BLM cells average closed-loop counts from 450 rpm. MAP rows split at 40, 60 and 80 kPa. RPM columns split at 700, 1200 and 2000. A star marks changes of six counts or more. Compare similar operating conditions. Empty cells stay blank.
+
+Windows can open A058 logs from Android and the S3 card. Keep the original sidecar filenames. Android analyzes its own recorded logs. The S3 live page keeps session statistics in RAM and saves event marks to SD.
+
 ## Selection and isolation
 
 At the owner's request these additions are enabled by the **ECM family**, not

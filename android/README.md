@@ -18,6 +18,10 @@ The 1991 C1500 A058 warm-idle ranges and throttle comparisons come from [Michael
 
 On A058, Sensors shows the warm-idle references, TPS voltage and percentage corrections alongside the INT and BLM counts. Amber TPS voltage indicates a reading outside the contributor's comparison window at closed or wide-open throttle.
 
+## 1991 road tests
+
+Open Source and choose 1991 C1500 to mark live events, review recorded A058 logs, set a known-good baseline or compare two runs. Export the log and matching .marks.jsonl separately. [How to read the reports](../docs/C1500-Integration.md#road-tests-for-published-a058).
+
 ## Using it
 
 - The dashboard opens on Gauges. Tap the readings to cycle through Gauges, Sensors and Connection, or tap a tab directly. Source opens the input menu.

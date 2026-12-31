@@ -122,6 +122,7 @@ public final class Dashboard extends Activity {
         choices.add("Replay WinALDL log");
         choices.add("Export a recorded log");
         choices.add("Sampling rate • " + baud + " baud");
+        choices.add("1991 C1500 / Road reports and bookmarks");
         if (active || pending != null || replaying) choices.add(replaying ? "Stop replay" : "Disconnect USB");
         new AlertDialog.Builder(this).setTitle(ports.isEmpty() ? "No USB serial adapter detected" :
             "Select WinALDL sampling cable • " + baud + " baud")
@@ -156,6 +157,7 @@ public final class Dashboard extends Activity {
                         baud = baud == 4800 ? 2400 : 4800;
                         choose();
                         break;
+                    case 5: roadMenu(); break;
                     default: disconnect("Disconnected");
                 }
             }).show();
@@ -213,8 +215,57 @@ public final class Dashboard extends Activity {
         });
     }
 
+    private void roadMenu() {
+        String[] actions = {"Mark live event", "Road report", "Compare two logs", "Set baseline"};
+        new AlertDialog.Builder(this).setTitle("1991 C1500 / A058").setItems(actions, (d, action) -> {
+            if (action == 0) {
+                String[] events = core.get("EVENTS").toJava(String[].class);
+                new AlertDialog.Builder(this).setTitle("Bookmark").setItems(events, (dialog, i) -> {
+                    JSONObject frame = screen.values;
+                    if (!active || !"LIVE".equals(screen.source) || !"A058".equals(frame.optString("stream"))
+                            || !frame.has("seconds") || SystemClock.elapsedRealtime()-screen.last>5000) {
+                        toast("Wait for a live A058 recording"); return;
+                    }
+                    try {
+                        toast(core.callAttr("mark", new File(logs, frame.getString("log")).getPath(),
+                                events[i], frame.getDouble("seconds")).toString());
+                    } catch (Exception e) { toast(e.getMessage()); }
+                }).show();
+                return;
+            }
+            String[] names = logs.list((dir, n) -> n.endsWith("_LOG.txt"));
+            if (names == null || names.length == 0) { toast("No recordings yet"); return; }
+            Arrays.sort(names, Collections.reverseOrder());
+            new AlertDialog.Builder(this).setTitle("Choose A058 recording").setItems(names, (dialog, i) -> {
+                if (action == 2) {
+                    new AlertDialog.Builder(this).setTitle("Earlier reference log").setItems(names,
+                            (ref, j) -> roadReport(names[i], names[j], false)).show();
+                } else if (action == 3) {
+                    new AlertDialog.Builder(this).setMessage("Replace the baseline with " + names[i] + "?")
+                            .setPositiveButton("Save", (confirm, j) -> roadReport(names[i], null, true))
+                            .setNegativeButton("Cancel", null).show();
+                } else roadReport(names[i], null, false);
+            }).show();
+        }).show();
+    }
+
+    private void roadReport(String name, String reference, boolean save) {
+        // The serial executor stays dedicated to USB reads while connected.
+        new Thread(() -> {
+            try {
+                String text = core.callAttr("report", new File(logs, name).getPath(),
+                        reference == null ? null : new File(logs, reference).getPath(), save).toString();
+                ui.post(() -> {
+                    if (!isDestroyed() && !isFinishing())
+                        new AlertDialog.Builder(this).setTitle("A058 road test").setMessage(text)
+                                .setPositiveButton("Close", null).show();
+                });
+            } catch (Exception e) { toast(e.getMessage()); }
+        }, "A058 report").start();
+    }
+
     private void exportLog() {
-        String[] names = logs.list((d, n) -> n.endsWith("_LOG.txt"));
+        String[] names = logs.list((d, n) -> n.endsWith("_LOG.txt") || n.endsWith(".marks.jsonl"));
         if (names == null || names.length == 0) {
             Toast.makeText(this, "No live logs yet", Toast.LENGTH_SHORT).show();
             return;
@@ -264,7 +315,7 @@ public final class Dashboard extends Activity {
                             ui.post(() -> {
                                 if (generation != id) return;
                                 show(json, "REPLAY");
-                                screen.status = "Replay � " + row.optString("elapsed") + " s";
+                                screen.status = "Replay • " + row.optString("elapsed") + " s";
                             });
                         }
                     } finally { replay.callAttr("close"); }

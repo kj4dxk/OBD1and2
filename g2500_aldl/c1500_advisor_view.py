@@ -56,6 +56,20 @@ class AdvisorPage(tk.Frame):
                 bg='#3b3b3b', fg='white', activebackground='#484848', activeforeground='white',
                 relief='flat', font=('Segoe UI', 11), padx=12, pady=pixels(self, 14))
             button.pack(side='left', padx=(0, 8), pady=(0, 12));self.buttons.append(button)
+        if settings.decoder.data_standard == 'a058':
+            from .road_test import EVENTS
+            tools = tk.Frame(self, bg='#202020')
+            tools.pack(fill='x', pady=(0, 6))
+            menu = tk.Menubutton(tools, text='Mark event', relief='raised', pady=8)
+            menu.pack(side='left')
+            entries = tk.Menu(menu, tearoff=False)
+            menu.configure(menu=entries)
+            for label in EVENTS:
+                entries.add_command(label=label, command=lambda name=label: self.bookmark(name))
+            for label, action in [('Road report', 'road'), ('Compare logs', 'compare'), ('Set baseline', 'save')]:
+                button = tk.Button(tools, text=label, command=lambda a=action: self.start(a), pady=8)
+                button.pack(side='left', padx=4)
+                self.buttons.append(button)
         area = tk.Frame(self, bg='#202020');area.pack(fill='both', expand=True)
         self.output = tk.Text(area, wrap='word', bg='#181c1a', fg='#e6f5ea', relief='flat',
             padx=14, pady=14, font=('Consolas', -pixels(self, 14)))
@@ -78,10 +92,37 @@ class AdvisorPage(tk.Frame):
         self.status.configure(text=text, fg='#ffbf55' if warning else '#87dc9a')
         return path
 
+    def bookmark(self, label):
+        from .road_test import mark
+        try:
+            path, elapsed = self.logger.marker_target()
+            self.status.configure(text=mark(path, label, elapsed), fg='#87dc9a')
+        except (OSError, ValueError, AttributeError) as exc:
+            self.status.configure(text=str(exc), fg='#ffbf55')
+
     def start(self, action):
         if self.busy or self.disposed:
             return
-        path = self.refresh_status()
+        other = None
+        if action in ('road', 'compare', 'save'):
+            from pathlib import Path
+            from tkinter import filedialog, messagebox
+            def choose(title):
+                return filedialog.askopenfilename(parent=self, title=title, initialdir=self.logger.directory,
+                                                  filetypes=[('WinALDL logs', '*.txt'), ('All files', '*')])
+            selected = choose('Select A058 recording to review')
+            if not selected:
+                return
+            path = Path(selected)
+            if action == 'compare':
+                other = choose('Select earlier A058 reference recording')
+                if not other:
+                    return
+            if action == 'save' and not messagebox.askyesno('Set baseline',
+                    f'Replace the baseline in this folder with {path.name}?', parent=self):
+                return
+        else:
+            path = self.refresh_status()
         if path is None:
             self.set_text('No 1227747-family recording is available in this selection’s log folder yet.')
             return
@@ -103,6 +144,10 @@ class AdvisorPage(tk.Frame):
         # Parse large logs and perform network requests away from the Tk/acquisition threads.
         def work():
             try:
+                if action in ('road', 'compare', 'save'):
+                    from .road_test import report
+                    self.results.put((action, report(path, other, action == 'save')))
+                    return
                 text = analyze_log_locally(path, self.settings) if action == 'local' else build_ai_prompt(path, self.settings)
                 if action == 'gemini':text = query_gemini_api(text, key, model)
                 self.results.put((action, text))

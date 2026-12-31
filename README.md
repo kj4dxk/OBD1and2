@@ -2,6 +2,8 @@
 
 [Android 10 tablet dashboard](android/) for A179 and A058 ALDL, including USB input and WinALDL log replay.
 
+[1991 C1500 road-test tools](docs/C1500-Integration.md#road-tests-for-published-a058) include event marks, O2 activity, pre-stop snapshots and PROM-aware log comparisons in AI Advisor.
+
 ## Latest downloads
 
 | Platform and project | Download |
@@ -20,7 +22,7 @@ The 1991 C1500 A058 warm-idle ranges and throttle comparisons come from [Michael
 
 [Release notes, portable ZIP, source and checksums](https://github.com/kj4dxk/OBD1and2/releases/latest).
 
-Current version: **2026.12.25.2231**.
+Current version: **2026.12.31.1513**.
 
 Windows diagnostics for **OBD-I GM ALDL** and **generic OBD-II through OBDLink**.
 

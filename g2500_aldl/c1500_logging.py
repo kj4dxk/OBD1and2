@@ -84,6 +84,13 @@ class C1500Logger(WinALDLLogger):
         self._wake.set()
         return True
 
+    def marker_target(self):
+        with self._lock:
+            if (not self.path or self._writer_session != self._session or not self._latest_features
+                    or time.monotonic() - self._latest_features[0] > 5 or self.error):
+                raise ValueError('Wait for a live recording')
+            return self.path, self._latest_features[0] - self._session_start
+
     def live_features(self, received):
         """The UI and logger use the same computed event count for this frame."""
         with self._lock:

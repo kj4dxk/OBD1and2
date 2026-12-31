@@ -10,8 +10,8 @@ android {
         applicationId 'com.kj4dxk.aldl'
         minSdk 29
         targetSdk 34
-        versionCode 3
-        versionName '0.1.2'
+        versionCode 4
+        versionName '0.2.0'
         ndk {
             abiFilters 'armeabi-v7a', 'arm64-v8a'
             if (project.hasProperty('emulatorTest')) abiFilters 'x86_64'
@@ -31,7 +31,7 @@ chaquopy {
 def core = tasks.register('shareDecoder', Sync) {
     from('../g2500_aldl') {
         include 'decoder.py', 'transport.py', '_tables.py', 'a058.py', 'a179.py',
-                'c1500.py', 'logging_io.py', 'logs.py', '_legacy_conversions.py'
+                'road_test.py', 'c1500_tuning.py', 'c1500.py', 'logging_io.py', 'logs.py', '_legacy_conversions.py'
         filter { line -> line.startsWith('VEHICLE_VIN =') ? 'VEHICLE_VIN = None' : line }
     }
     filteringCharset = 'UTF-8'

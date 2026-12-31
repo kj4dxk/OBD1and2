@@ -1,4 +1,5 @@
 """Android adapter. The framing, conversions and log format belong to the desktop core."""
+from g2500_aldl.road_test import report, mark, EVENTS
 import csv
 import json
 from datetime import datetime, timedelta
@@ -134,6 +135,7 @@ class Session:
                 try:
                     self.record(s, stamp)
                     result["log"] = self.path.name
+                    result["seconds"] = stamp - self.start
                 except OSError:
                     result["log"] = "Write failed"
                 result["hz"] = round(1 / interval, 2) if interval > 0 else 0
