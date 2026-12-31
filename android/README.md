@@ -4,7 +4,9 @@ This Android 10+ variant targets the KIDS712 in landscape. The APK bundles Pytho
 
 ## Update from GitHub
 
-After installing Android 0.4.0 or newer, tap **Config → Update from GitHub** for later updates. The app checks regular Android releases on demand and downloads a newer signed APK if available. Android may ask for **Allow from this source** for OBD1and2. Return to the app and confirm the installation. Keep the app installed to preserve logs. If the first check reports EPERM, restart the tablet once.
+If Android 10 shows a package, version or certificate mismatch in 0.4.0 or 0.5.0, [download the signed APK](https://github.com/kj4dxk/OBD1and2/releases/download/android-latest/OBD1and2-Android.apk) in a browser. Open it and choose **Update**. Keep the installed app and its logs. If Android itself rejects the update, stop and check which build is installed.
+
+After installing Android 0.5.1 or newer, tap **Config → Update from GitHub** for later updates. The app checks regular Android releases on demand and downloads a newer signed APK if available. Android may ask for **Allow from this source** for OBD1and2. Return to the app and confirm the installation. Keep the app installed to preserve logs. If the first check reports EPERM, restart the tablet once.
 
 ## Latest downloads
 

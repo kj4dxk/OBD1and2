@@ -114,15 +114,27 @@ final class AppUpdates {
         }finally{part.delete();}
     }
 
+    // Android 10 PackageManager.getPackageArchiveInfo only collects certificates
+    // when GET_SIGNATURES is present. Still compare the actual current signers.
+    @SuppressWarnings("deprecation")
     private void verify(File file,String version) throws Exception {
         PackageManager pm=app.getPackageManager();
         PackageInfo current=pm.getPackageInfo(app.getPackageName(),PackageManager.GET_SIGNING_CERTIFICATES);
-        PackageInfo next=pm.getPackageArchiveInfo(file.getPath(),PackageManager.GET_SIGNING_CERTIFICATES);
-        if(next==null||next.signingInfo==null||current.signingInfo==null||
-                !current.packageName.equals(next.packageName)||!version.equals(next.versionName)||
-                next.getLongVersionCode()<=current.getLongVersionCode()||
-                !Arrays.equals(current.signingInfo.getApkContentsSigners(),next.signingInfo.getApkContentsSigners()))
-            throw new IOException("APK package, version or signing certificate does not match.");
+        PackageInfo next=pm.getPackageArchiveInfo(file.getAbsolutePath(),
+                PackageManager.GET_SIGNATURES | PackageManager.GET_SIGNING_CERTIFICATES);
+        if(next==null) throw new IOException("Android could not read or verify the downloaded APK.");
+        if(!current.packageName.equals(next.packageName))
+            throw new IOException("The APK belongs to a different app.");
+        if(!version.equals(next.versionName))
+            throw new IOException("Expected Android "+version+" but downloaded "+next.versionName+".");
+        if(next.getLongVersionCode()<=current.getLongVersionCode())
+            throw new IOException("Build "+next.getLongVersionCode()+" is not newer than installed build "+current.getLongVersionCode()+".");
+        if(current.signingInfo==null || next.signingInfo==null)
+            throw new IOException("Android could not read the "+(current.signingInfo==null?"installed":"downloaded")+" signing certificate.");
+        android.content.pm.Signature[] installed=current.signingInfo.getApkContentsSigners();
+        android.content.pm.Signature[] downloaded=next.signingInfo.getApkContentsSigners();
+        if(installed==null || installed.length==0 || !Arrays.equals(installed,downloaded))
+            throw new IOException("The APK signer differs from the installed app. Keep the existing app installed.");
     }
 
     void check(){
