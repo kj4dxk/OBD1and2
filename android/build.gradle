@@ -10,8 +10,8 @@ android {
         applicationId 'com.kj4dxk.aldl'
         minSdk 29
         targetSdk 34
-        versionCode 6
-        versionName '0.3.1'
+        versionCode 7
+        versionName '0.4.0'
         ndk {
             abiFilters 'armeabi-v7a', 'arm64-v8a'
             if (project.hasProperty('emulatorTest')) abiFilters 'x86_64'
@@ -41,5 +41,7 @@ def core = tasks.register('shareDecoder', Sync) {
 }
 tasks.configureEach { if (name.toLowerCase().contains('python') || name == 'preBuild') dependsOn core }
 
-dependencies { implementation 'com.github.mik3y:usb-serial-for-android:3.9.0' }
+dependencies {
+    implementation 'androidx.core:core:1.12.0'
+    implementation 'com.github.mik3y:usb-serial-for-android:3.9.0' }
 project.tasks.withType(JavaCompile).configureEach { options.encoding = "UTF-8" }

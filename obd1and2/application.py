@@ -40,6 +40,7 @@ class ALDLDisplay(VanDisplay):
 
 class Application:
     def __init__(self,root,mode=None,offline=False):
+        root.install_update=self.install_update
         self.root=root;self.offline=offline;self.ui=None;self.transitioning=False
         settings=load_config()
         selected=mode or settings.get('mode','obd1')
@@ -65,6 +66,22 @@ class Application:
             from .ui import OBD2Display
             self.ui=OBD2Display(self.root,on_mode=self.configure,offline=self.offline,auto_connect=connect,database=database)
         self.transitioning=False
+
+    def install_update(self,path,digest):
+        if self.transitioning or self.ui.closing:
+            return False
+        self.transitioning=True
+        def drained():
+            from .updates import launch_swap
+            from tkinter import messagebox
+            try:
+                launch_swap(path,digest)
+            except (ValueError,OSError) as exc:
+                messagebox.showerror('Unable to install update',str(exc),parent=self.root)
+            self.root.destroy()
+        self.ui.on_closed=drained
+        self.ui.close()
+        return True
 
     def configure(self,mode,connect=False):
         if self.transitioning:return

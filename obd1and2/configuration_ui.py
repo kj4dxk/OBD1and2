@@ -12,6 +12,10 @@ def system_selector(parent, selected, configure):
                          bg='#004080' if mode==selected else '#333333',fg='white',
                          command=lambda value=mode:configure(value))
         button.pack(side='left',fill='x',expand=True,padx=3)
+    from .updates import check
+    update=tk.Button(buttons,text='Update from GitHub',font=('Segoe UI',12),padx=8,pady=14,
+                     bg='#13614d',fg='white',command=lambda:check(update))
+    update.pack(side='left',fill='x',expand=True,padx=3)
     note=ttk.Label(frame,text='Choose the system, then its vehicle and adapter below. Save and connect applies the selection.',
                   wraplength=600)
     note.pack(fill='x');note.bind('<Configure>',lambda event:note.configure(wraplength=max(100,event.width)))

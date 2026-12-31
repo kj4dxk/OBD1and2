@@ -26,10 +26,14 @@ public final class Dashboard extends Activity {
     private Cluster screen;
     private File logs, exporting;
     private boolean ready, active, replaying, obd;
+    private AppUpdates updates;
+    boolean busyRecording(){return active || pending!=null || replaying;}
+    void updateApp(){updates.check();}
     private int baud = 4800;
 
     @Override public void onCreate(Bundle state) {
         super.onCreate(state);
+        updates=new AppUpdates(this);
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         screen = new Cluster(this);
         setContentView(screen);
@@ -88,6 +92,7 @@ public final class Dashboard extends Activity {
     }
 
     @Override protected void onDestroy() {
+        updates.close();
         disconnect("Closed");
         unregisterReceiver(permission);
         worker.shutdown();
@@ -365,6 +370,11 @@ public final class Dashboard extends Activity {
 
     @Override protected void onActivityResult(int request, int code, Intent result) {
         super.onActivityResult(request, code, result);
+        if(request==71){
+            if(getPackageManager().canRequestPackageInstalls())updates.install();
+            else toast("Installation permission was not granted");
+            return;
+        }
         if (code != RESULT_OK || result == null || result.getData() == null) return;
         Uri uri = result.getData();
         if (request == 2 && exporting != null) {

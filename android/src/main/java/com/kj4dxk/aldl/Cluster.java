@@ -308,8 +308,9 @@ final class Cluster extends View {
             detail(c,6,"Log",values.optString("log","No active recording"));
             detail(c,7,"Frame (hex)",values.optString("raw","—"));
             detail(c,8,"Protocol",isObd()?"OBD-II / read-only queries":"GM ALDL   /   160 baud   /   receive only");
-            button(c,16,577,475,"USB and sample rate",false);
-            button(c,511,577,473,"Specification",false);
+            button(c,16,577,337,"USB and sample rate",false);
+            button(c,363,577,238,"Specification",false);
+            button(c,611,577,373,"Update from GitHub",true);
         }else if(!values.has("raw")){
             text(c,"Waiting for ALDL data",500,295,38,WHITE,870,true);
             text(c,"Choose Source for USB, a sample or a saved log.",500,355,25,GRAY,890,true);
@@ -341,7 +342,7 @@ final class Cluster extends View {
         if(event.getAction()!=MotionEvent.ACTION_UP || y<0||y>=HEIGHT||x< -RAIL||x>=1000)return true;
         if(x<0)select((int)y/68);
         else if(y<=76&&x>=805)activity.choose();
-        else if(page==9&&y>=570){if(x<500)activity.choose();else activity.spec();}
+        else if(page==9&&y>=570){if(x<358)activity.choose();else if(x<606)activity.spec();else activity.updateApp();}
         else if((page==0||page==1)&&y>=590)select(3);
         else if(!isObd()&&page==5&&y>=80&&y<=145)metric=Math.min(3,(int)x/244);
         else if(limit>0 && (Math.abs(y-startY)>45||y>=601)){

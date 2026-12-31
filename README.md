@@ -4,6 +4,14 @@
 
 [1991 C1500 road-test tools](docs/C1500-Integration.md#road-tests-for-published-a058) include event marks, O2 activity, pre-stop snapshots and PROM-aware log comparisons in AI Advisor.
 
+## Update from GitHub
+
+Install the current Windows EXE or Android APK once. For later releases, open **Config → Update from GitHub**. The check runs only on request and sends no diagnostic recordings. Each platform checks its own published release and verifies the downloaded file against GitHub's SHA-256 digest.
+
+Windows offers to save logs, replace the portable EXE in its writable folder and restart. Save pending configuration edits first. The previous executable is retained with a .previous suffix. Source checkouts use Git for updates.
+
+Android verifies the package and signing certificate, then opens the Android installer. Stop USB acquisition or replay before installation. The first update may require enabling **Allow from this source** for OBD1and2. Keep the existing app installed to preserve recordings.
+
 ## Latest downloads
 
 | Platform and project | Download |
@@ -22,7 +30,7 @@ The 1991 C1500 A058 warm-idle ranges and throttle comparisons come from [Michael
 
 [Release notes, portable ZIP, source and checksums](https://github.com/kj4dxk/OBD1and2/releases/latest).
 
-Current version: **2026.12.31.1513**.
+Current version: **2026.12.31.1615**.
 
 Windows diagnostics for **OBD-I GM ALDL** and **generic OBD-II through OBDLink**.
 

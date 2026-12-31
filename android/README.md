@@ -1,6 +1,10 @@
 # Android ALDL and OBD-II dashboard
 
-This Android 10+ variant targets the KIDS712 in landscape. The APK bundles Python and supports 32-bit and 64-bit ARM. No Termux, root, network connection or Google services are required. The custom ROM must support USB host mode for live input.
+This Android 10+ variant targets the KIDS712 in landscape. The APK bundles Python and supports 32-bit and 64-bit ARM. No Termux, root or Google services are required. Diagnostics work offline. The custom ROM must support USB host mode for live input.
+
+## Update from GitHub
+
+After installing Android 0.4.0 or newer, tap **Config → Update from GitHub** for later updates. The app checks regular Android releases on demand and downloads a newer signed APK if available. Android may ask for **Allow from this source** for OBD1and2. Return to the app and confirm the installation. Keep the app installed to preserve logs. If the first check reports EPERM, restart the tablet once.
 
 ## Latest downloads
 
