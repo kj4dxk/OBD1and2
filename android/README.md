@@ -1,4 +1,4 @@
-# Android ALDL dashboard
+# Android ALDL and OBD-II dashboard
 
 This Android 10+ variant targets the KIDS712 in landscape. The APK bundles Python and supports 32-bit and 64-bit ARM. No Termux, root, network connection or Google services are required. The custom ROM must support USB host mode for live input.
 
@@ -14,7 +14,7 @@ Android builds use a dedicated release signature. Export logs and uninstall any 
 
 The 1991 C1500 A058 warm-idle ranges and throttle comparisons come from [Michael Donini’s ALDL project](https://github.com/michaeldonini/aldl) at `9c9ddb8` (access may be required). See the [integration notes](https://github.com/kj4dxk/OBD1and2/blob/main/docs/C1500-Integration.md) for reference conditions and Windows features.
 
-![Android 10 gauges showing synthetic A179 readings](gauges.png)
+![Android 10 gauges showing synthetic A058 readings](gauges.png)
 
 On A058, Sensors shows the warm-idle references, TPS voltage and percentage corrections alongside the INT and BLM counts. Amber TPS voltage indicates a reading outside the contributor's comparison window at closed or wide-open throttle.
 
@@ -24,12 +24,19 @@ Open Source and choose 1991 C1500 to mark live events, review recorded A058 logs
 
 ## Using it
 
-- The dashboard opens on Gauges. Tap the readings to cycle through Gauges, Sensors and Connection, or tap a tab directly. Source opens the input menu.
-- Try either synthetic sample without a cable. SAMPLE, REPLAY and SAVED data never enter the live logs.
-- Connect a compatible WinALDL sampling cable through USB OTG. Select the specific device and port in Source, then grant Android USB access. Default sampling is 4800 baud, 8N1 with DTR and RTS asserted. Select 2400 from Source if the cable requires it. The app does not write diagnostic commands. After unplugging, explicitly reselect the adapter.
-- The Windows detector requires three matching frames and PROM IDs for A179 (1992 G2500) or A058 (1991 C1500). A profile identifies the stream format. After five seconds without a reading, the last values remain marked STALE.
-- Live sessions write WinALDL tab-separated logs in private app storage. Use Source to export before clearing data or uninstalling. The latest recorded reading is restored at startup. Replay a Windows log containing 20 or 23 RAW columns with the file picker. Replay uses default published conversions, ignores sidecars and limits long gaps to five seconds.
-- Keep the dashboard open for acquisition. This version covers GM 160-baud ALDL. Windows OBD-II, maps, MQTT and direct D2XX access are outside its scope.
+The left tabs fit a 1024 × 600 landscape display. Gauges opens first. Tap the DTC count or the fault strip to inspect codes. Swipe vertically or use Previous and Next on long lists.
+
+![DTC history from a synthetic A058 replay](dtc-history.png)
+
+- **ALDL** — Select Source, the USB OTG port and the ALDL sampling cable. Receive-only, 4800 baud by default, 8N1 with DTR and RTS asserted. Choose 2400 in Source if required. Three matching frames and PROM IDs select A058 or A179. A match identifies the stream format. Values go stale after five seconds.
+- **DTCs** — Reported means the bit is set in the displayed frame. Earlier means the code was seen previously in this recording. The last column counts frames with that bit set. Tap a row for the first observed frame, RPM, speed, coolant and voltage. This is app history, not an ECM freeze frame. No clear commands are sent.
+- **Focused, Flags and Raw data** — Compare the latest four frames, inspect status bits and see each byte in decimal, hexadecimal and binary.
+- **Maps** — Select sample counts, BLM, INT or O2. Running frames are grouped by RPM and MAP for the current recording and PROM. A new session resets the map.
+- **OBD-II** — Explicitly select an OBDLink USB adapter at 115200 baud. The Windows parser handles supported Mode 01 PIDs, readiness and stored, pending and permanent codes by ECU. Missing service replies are identified. No automatic adapter probing. Sampling cables must use the ALDL option.
+- **Logs** — Replay private recordings or import WinALDL files with 20 or 23 RAW columns. Imported text uses published conversions without sidecars. Replay compresses pauses longer than five seconds. Export logs and bookmarks separately before uninstalling. OBD-II recordings are JSON lines. Keep the app open during acquisition and reselect the cable after unplugging.
+- **Source** — Choose a synthetic sample for either truck or OBD-II without a cable. Sample, replay and restored readings never enter live logs.
+
+Windows-only functions include MQTT forwarding, desktop database sync, direct D2XX access, additional legacy profiles and cloud AI. Android uses local road reports.
 
 ## Building
 

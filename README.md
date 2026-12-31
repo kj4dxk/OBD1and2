@@ -1,6 +1,6 @@
 # OBD1and2
 
-[Android 10 tablet dashboard](android/) for A179 and A058 ALDL, including USB input and WinALDL log replay.
+[Android 10 tablet dashboard](android/) with left-side navigation, ALDL fault history, live maps, log replay and USB OBDLink diagnostics.
 
 [1991 C1500 road-test tools](docs/C1500-Integration.md#road-tests-for-published-a058) include event marks, O2 activity, pre-stop snapshots and PROM-aware log comparisons in AI Advisor.
 

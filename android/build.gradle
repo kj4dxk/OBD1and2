@@ -10,8 +10,8 @@ android {
         applicationId 'com.kj4dxk.aldl'
         minSdk 29
         targetSdk 34
-        versionCode 4
-        versionName '0.2.0'
+        versionCode 5
+        versionName '0.3.0'
         ndk {
             abiFilters 'armeabi-v7a', 'arm64-v8a'
             if (project.hasProperty('emulatorTest')) abiFilters 'x86_64'
@@ -35,7 +35,9 @@ def core = tasks.register('shareDecoder', Sync) {
         filter { line -> line.startsWith('VEHICLE_VIN =') ? 'VEHICLE_VIN = None' : line }
     }
     filteringCharset = 'UTF-8'
-    into 'build/mobileCore/g2500_aldl'
+    into 'build/mobileCore'
+    eachFile { f -> f.path = (f.name in ['pids.py','protocol.py'] ? 'obd1and2/' : 'g2500_aldl/') + f.name }
+    from('../obd1and2') { include 'protocol.py', 'pids.py' }
 }
 tasks.configureEach { if (name.toLowerCase().contains('python') || name == 'preBuild') dependsOn core }
 

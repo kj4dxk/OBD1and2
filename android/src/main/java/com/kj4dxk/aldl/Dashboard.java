@@ -25,7 +25,7 @@ public final class Dashboard extends Activity {
     private PyObject core;
     private Cluster screen;
     private File logs, exporting;
-    private boolean ready, active, replaying;
+    private boolean ready, active, replaying, obd;
     private int baud = 4800;
 
     @Override public void onCreate(Bundle state) {
@@ -67,7 +67,9 @@ public final class Dashboard extends Activity {
 
     private void show(String json, String source) {
         try {
-            screen.values = new JSONObject(json);
+            JSONObject next=new JSONObject(json);
+            if(!next.optString("stream").equals(screen.values.optString("stream")))screen.resetPaging();
+            screen.values = next;
             screen.source = source;
             screen.last = SystemClock.elapsedRealtime();
             screen.invalidate();
@@ -123,29 +125,24 @@ public final class Dashboard extends Activity {
         choices.add("Export a recorded log");
         choices.add("Sampling rate • " + baud + " baud");
         choices.add("1991 C1500 / Road reports and bookmarks");
+        choices.add("Sample / OBD-II with DTCs");
         if (active || pending != null || replaying) choices.add(replaying ? "Stop replay" : "Disconnect USB");
         new AlertDialog.Builder(this).setTitle(ports.isEmpty() ? "No USB serial adapter detected" :
-            "Select WinALDL sampling cable • " + baud + " baud")
+            "Choose USB port / ALDL rate • " + baud + " baud")
             .setItems(choices.toArray(new String[0]), (dialog, i) -> {
                 if (i < ports.size()) {
-                    disconnect("Waiting for permission");
-                    UsbSerialPort port = ports.get(i);
-                    UsbDevice dev = port.getDriver().getDevice();
-                    if (manager.hasPermission(dev)) connect(port);
-                    else {
-                        pending = port;
-                        Intent reply = new Intent(PERMISSION).setPackage(getPackageName())
-                                .putExtra("request", generation);
-                        manager.requestPermission(dev, PendingIntent.getBroadcast(this, generation,
-                                reply, PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT));
-                    }
+                    UsbSerialPort selected = ports.get(i);
+                    new AlertDialog.Builder(this).setTitle("Which cable is on this port?")
+                            .setItems(new String[]{"ALDL sampling cable / receive only",
+                                    "OBDLink USB / OBD-II queries at 115200 baud"},
+                                    (pick,mode)->requestPort(selected,mode==1)).show();
                     return;
                 }
                 switch (i - ports.size()) {
                     case 0: case 1:
                         disconnect("Simulated readings • logging off");
                         show(core.callAttr("sample", i == ports.size() ? 23 : 20).toString(), "SAMPLE");
-                        screen.page = 0;
+                        screen.page = 0;screen.invalidate();
                         break;
                     case 2:
                         startActivityForResult(new Intent(Intent.ACTION_OPEN_DOCUMENT)
@@ -158,18 +155,61 @@ public final class Dashboard extends Activity {
                         choose();
                         break;
                     case 5: roadMenu(); break;
+                    case 6:
+                        disconnect("Simulated OBD-II / logging off");
+                        show(Python.getInstance().getModule("obd_mobile").callAttr("sample").toString(),"SAMPLE");
+                        screen.page=3;
+                        break;
                     default: disconnect("Disconnected");
                 }
             }).show();
     }
 
+    public final class Adapter {
+        private final UsbSerialPort port;
+        private final int id;
+        Adapter(UsbSerialPort port, int id){this.port=port;this.id=id;}
+
+        public String exchange(String command,int timeout) throws IOException {
+            if(id!=generation)throw new IOException("Stopped");
+            if(!command.matches("ATI|ATE0|ATL0|ATS1|ATH1|ATSP0|STI|STDI|STSN|01[0-9A-F]{2}|03|07|0A"))
+                throw new IOException("Unsupported request");
+            port.write((command+"\r").getBytes(java.nio.charset.StandardCharsets.US_ASCII),1000);
+            long end=SystemClock.elapsedRealtime()+timeout;
+            byte[] buf=new byte[1024];
+            StringBuilder reply=new StringBuilder();
+            while(id==generation && SystemClock.elapsedRealtime()<end && reply.length()<131072){
+                int n=port.read(buf,200);
+                for(int j=0;j<n;j++){
+                    if(buf[j]=='>')return reply.toString();
+                    reply.append((char)(buf[j]&255));
+                }
+            }
+            throw new IOException("No adapter prompt");
+        }
+    }
+
+    private void requestPort(UsbSerialPort port, boolean useObd) {
+        disconnect("Waiting for permission");
+        obd=useObd;
+        UsbDevice dev=port.getDriver().getDevice();
+        if(manager.hasPermission(dev))connect(port);
+        else {
+            pending=port;
+            Intent reply=new Intent(PERMISSION).setPackage(getPackageName()).putExtra("request",generation);
+            manager.requestPermission(dev,PendingIntent.getBroadcast(this,generation,reply,
+                    PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT));
+        }
+    }
+
     private void connect(UsbSerialPort port) {
         int id = ++generation;
-        int rate = baud;
+        final boolean useObd=obd;
+        int rate = useObd?115200:baud;
         active = true;
-        screen.status = "Waiting for ALDL • " + rate + " baud";
+        screen.status = useObd?"Looking for an OBDLink response":"Waiting for ALDL • " + rate + " baud";
         screen.counters = new JSONObject();
-        if (screen.source.equals("SAMPLE")) {
+        if (screen.source.equals("SAMPLE") || useObd!=screen.isObd()) {
             screen.source = "WAITING";
             screen.values = new JSONObject();
         }
@@ -182,6 +222,20 @@ public final class Dashboard extends Activity {
                 if (connection == null) throw new IOException("Unavailable");
                 port.open(connection);
                 port.setParameters(rate, 8, UsbSerialPort.STOPBITS_1, UsbSerialPort.PARITY_NONE);
+                if(useObd){
+                    PyObject scanner=Python.getInstance().getModule("obd_mobile").callAttr("Scan",
+                            new Adapter(port,id), logs.getAbsolutePath());
+                    while(id==generation){
+                        String packet=scanner.callAttr("poll").toString();
+                        ui.post(()->{
+                            if(id!=generation)return;
+                            show(packet,"LIVE");
+                            screen.status="OBDLink USB / 115200 baud";
+                        });
+                        SystemClock.sleep(120);
+                    }
+                    return;
+                }
                 port.setDTR(true);
                 port.setRTS(true);
                 PyObject session = core.callAttr("Session", logs.getAbsolutePath());
@@ -206,7 +260,7 @@ public final class Dashboard extends Activity {
                 }
             } catch (Exception e) {
                 ui.post(() -> {
-                    if (id == generation) disconnect("USB stopped • choose cable to retry");
+                    if (id == generation) disconnect(useObd?"OBD-II stopped. Check port, ignition and adapter.":"USB stopped • choose cable to retry");
                 });
             } finally {
                 try { port.close(); } catch (Exception ignored) {}
@@ -215,7 +269,38 @@ public final class Dashboard extends Activity {
         });
     }
 
-    private void roadMenu() {
+    void spec() {
+        if(screen.isObd()){
+            new AlertDialog.Builder(this).setTitle("OBD-II / OBDLink USB").setMessage(
+                    "115200 baud. Supported Mode 01 readings and readiness monitors. DTC services 03 (stored), 07 (pending), 0A (permanent) refresh every 15 seconds. Unanswered services are listed. No code clearing.")
+                    .setPositiveButton("Close",null).show();
+            return;
+        }
+        new AlertDialog.Builder(this).setTitle("GM ALDL 160 / Receive only")
+                .setMessage("A058    1991 C1500    20 bytes    1227747\nA179    1992 G2500    23 bytes    16146299\n\nAutomatic selection requires three matching frames and PROM IDs. A stream match does not confirm the installed ECM.\n\nDTCs show the latest frame and earlier observations. Reserved bits are excluded. No code-clearing commands are sent.")
+                .setPositiveButton("Close", null).show();
+    }
+
+    void logsMenu() {
+        if (!ready) return;
+        String[] actions={"Replay recorded log","Open external log","Export log or bookmarks","1991 road reports"};
+        new AlertDialog.Builder(this).setTitle("Log library").setItems(actions, (d, i) -> {
+            if(i==1)startActivityForResult(new Intent(Intent.ACTION_OPEN_DOCUMENT)
+                    .addCategory(Intent.CATEGORY_OPENABLE).setType("*/*"),1);
+            else if(i==2)exportLog();
+            else if(i==3)roadMenu();
+            else {
+                String[] files=logs.list((dir,n)->n.endsWith("_LOG.txt") || n.endsWith("_OBD2.jsonl"));
+                if(files==null||files.length==0){toast("No live logs yet");return;}
+                Arrays.sort(files,Collections.reverseOrder());
+                new AlertDialog.Builder(this).setTitle("Replay recording").setItems(files,
+                    (dialog,k)->replay(null,new File(logs,files[k]))).show();
+            }
+        }).show();
+    }
+
+    void roadMenu() {
+        if (!ready) return;
         String[] actions = {"Mark live event", "Road report", "Compare two logs", "Set baseline"};
         new AlertDialog.Builder(this).setTitle("1991 C1500 / A058").setItems(actions, (d, action) -> {
             if (action == 0) {
@@ -265,7 +350,7 @@ public final class Dashboard extends Activity {
     }
 
     private void exportLog() {
-        String[] names = logs.list((d, n) -> n.endsWith("_LOG.txt") || n.endsWith(".marks.jsonl"));
+        String[] names = logs.list((d, n) -> n.endsWith("_LOG.txt") || n.endsWith(".marks.jsonl") || n.endsWith("_OBD2.jsonl"));
         if (names == null || names.length == 0) {
             Toast.makeText(this, "No live logs yet", Toast.LENGTH_SHORT).show();
             return;
@@ -291,15 +376,18 @@ public final class Dashboard extends Activity {
                     toast("Log exported");
                 } catch (Exception e) { toast("Export failed"); }
             }).start();
-        } else if (request == 1) {
+        } else if (request == 1) replay(uri,null);
+    }
+
+    private void replay(Uri uri, File local) {
             disconnect("Opening log");
             replaying = true;
             screen.counters = new JSONObject();
             int id = generation;
             worker.execute(() -> {
-                File tmp = new File(getCacheDir(), "import.txt");
+                File tmp = new File(getCacheDir(), local==null?"import.txt":local.getName());
                 try {
-                    try (InputStream in = getContentResolver().openInputStream(uri);
+                    try (InputStream in = local==null ? getContentResolver().openInputStream(uri) : new FileInputStream(local);
                          OutputStream out = new FileOutputStream(tmp)) { copy(in, out); }
                     PyObject replay = core.callAttr("Replay", tmp.getAbsolutePath());
                     boolean seen = false;
@@ -325,7 +413,6 @@ public final class Dashboard extends Activity {
                     ui.post(() -> { if (id == generation) disconnect("Cannot read this WinALDL log"); });
                 } finally { tmp.delete(); }
             });
-        }
     }
 
     private void toast(String message) {

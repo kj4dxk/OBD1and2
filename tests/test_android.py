@@ -52,13 +52,65 @@ class MobileTest(unittest.TestCase):
                 rows = list(read_winaldl_log(path, cfg))
                 self.assertEqual([r.time_seconds for r in rows], [0, 1.5, 3, 4.5])
                 self.assertEqual(rows[-1].snapshot, reference)
-                self.assertEqual(json.loads(mobile.restore(path)), mobile.display(reference))
+                restored = json.loads(mobile.restore(path))
+                self.assertEqual(restored["codes"], mobile.display(reference)["codes"])
+                self.assertEqual(restored["frames"], 4)
+                self.assertEqual(restored["dtcs"], packet["dtcs"])
                 replay = mobile.Replay(path)
                 frames = [json.loads(replay.advance()) for _ in range(4)]
                 self.assertEqual([f["delay"] for f in frames], [0, 1500, 1500, 1500])
                 self.assertEqual(replay.advance(), "")
                 replay.close()
             self.assertEqual(len(list(Path(folder).glob('*_LOG.txt'))), 2)
+
+    def test_fault_history_and_profile_isolation(self):
+        history = mobile.Diagnostics()
+        raw = bytearray(20)
+        raw[12] = 64
+        snap = decode_frame(bytes(raw),mobile.config(20))
+        history.observe(snap)
+        self.assertIn('31 Governor failure', mobile.display(snap,history)['codes'])
+        raw[12] = 0
+        snap = decode_frame(bytes(raw),mobile.config(20))
+        history.observe(snap)
+        view = mobile.display(snap,history)
+        self.assertEqual(view['codes'],[])
+        self.assertEqual(view['dtcs'][0][3:5],[False,1])
+        raw[1] = 1
+        snap = decode_frame(bytes(raw),mobile.config(20))
+        history.observe(snap)
+        self.assertFalse(any(r[4] for r in mobile.display(snap,history)['dtcs']))
+        raw[12] = 64
+        snap = decode_frame(bytes(raw)+bytes(3),mobile.config(23))
+        history.observe(snap)
+        self.assertFalse(mobile.display(snap,history)['codes'])
+
+    def test_all_aldl_dtc_bits(self):
+        for size in (20,23):
+            for bit in range(24):
+                raw = bytearray(size)
+                raw[11+bit//8] = 1 << (bit%8)
+                snap = decode_frame(bytes(raw),mobile.config(size))
+                view = mobile.display(snap)
+                self.assertEqual([int(r[0]) for r in view['dtcs'] if r[3]],
+                                 [t.code for t in snap.trouble_codes if not t.reserved])
+
+    def test_obdlink_sample(self):
+        module_spec = importlib.util.spec_from_file_location(
+            "obd_mobile", Path(mobile.__file__).with_name("obd_mobile.py"))
+        obd = importlib.util.module_from_spec(module_spec)
+        module_spec.loader.exec_module(obd)
+        sample = json.loads(obd.sample())
+        self.assertEqual(sample["codes"], ["P0133 Stored", "P0300 Pending"])
+        self.assertEqual(sample["rpm"], 1600)
+        self.assertEqual(sample["unread"], [])
+        self.assertTrue(sample["flags"][0][2])
+        with tempfile.TemporaryDirectory() as tmp:
+            p=Path(tmp)/'sample_OBD2.jsonl'
+            p.write_text(json.dumps(sample)+'\n')
+            replay=mobile.Replay(p)
+            self.assertEqual(json.loads(replay.advance())['codes'], sample['codes'])
+            replay.close()
 
     def test_gap_resets_confirmation(self):
         with tempfile.TemporaryDirectory() as folder:

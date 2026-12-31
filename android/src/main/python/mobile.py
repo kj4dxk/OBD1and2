@@ -18,7 +18,63 @@ def config(length):
     return DecoderConfig(data_standard={20: "a058", 23: "a179"}[length])
 
 
-def display(s):
+class Diagnostics:
+    """One session, replay or restored recording. Never mix PROMs or streams."""
+    def __init__(self):
+        self.profile = None
+        self.seen = {}
+        self.first = {}
+        self.recent = []
+        self.bins = {}
+        self.frames = 0
+
+    def observe(self, s):
+        key = s.data_standard, s.prom_id
+        if self.profile != key:
+            self.__init__()
+            self.profile = key
+        self.frames += 1
+        for c in s.trouble_codes:
+            if not c.reserved:
+                k = (c.register, c.bit)
+                self.first.setdefault(k, f'Frame {self.frames}  /  {s.rpm} rpm  /  {s.speed_mph} mph  /  '
+                                        f'{s.coolant_f:.1f} F  /  {s.battery_voltage:.1f} V')
+                self.seen[k] = self.seen.get(k, 0) + 1
+        self.recent.insert(0, [s.rpm, s.speed_mph, round(s.coolant_f, 1), round(s.battery_voltage, 1),
+                               round(s.map_kpa, 1), round(s.tps_percent, 1), round(s.oxygen_voltage, 3),
+                               s.iac_steps, s.integrator, s.block_learn, s.knock_count, s.oxygen_cross_count,
+                               round(s.tps_voltage, 2), round(s.map_voltage, 2), s.idle_rpm, s.switch_voltage])
+        del self.recent[4:]
+        if s.rpm:
+            cell = min(20, s.rpm // 250), min(11, int(s.map_kpa // 10))
+            totals = self.bins.setdefault(cell, [0, 0, 0, 0])
+            totals[0] += 1
+            totals[1] += s.block_learn
+            totals[2] += s.integrator
+            totals[3] += s.oxygen_voltage
+
+    def fields(self, s):
+        active = {(c.register, c.bit) for c in s.trouble_codes}
+        dtcs = []
+        for reg, definitions in s.definitions[1].items():
+            for bit, definition in enumerate(definitions):
+                if 'not used' in definition.lower():
+                    continue
+                number, label = definition.split(None, 1)
+                hits = self.seen.get((reg, bit), 0)
+                dtcs.append([number, label, f'{reg}.{bit}', (reg, bit) in active, hits, self.first.get((reg, bit), "")])
+        dtcs.sort(key=lambda row: (not row[3], not row[4], int(row[0])))
+        return dict(dtcs=dtcs, frames=self.frames, recent=self.recent,
+                    flags=[[f'{f.register}.{f.bit}', f.label, f.set] for f in s.flags],
+                    fields=list(s.raw_fields), octets=list(s.raw),
+                    bins=[[r, m, n, round(b/n, 1), round(i/n, 1), round(o/n, 3)]
+                          for (r, m), (n, b, i, o) in self.bins.items()])
+
+
+def display(s, diagnostics=None):
+    if diagnostics is None:
+        diagnostics = Diagnostics()
+        diagnostics.observe(s)
     data = dict(rpm=s.rpm, mph=s.speed_mph, coolant=round(s.coolant_f, 1),
                 volts=round(s.battery_voltage, 1), throttle=round(s.tps_percent, 1),
                 map=round(s.map_kpa, 1), oxygen=round(s.oxygen_voltage, 3),
@@ -37,6 +93,7 @@ def display(s):
             "blm": f"{(s.block_learn - 128) * 100 / 128:+.1f}%",
         }
         data["tpsColor"] = tps_calibration_color(s.tps_percent, s.tps_voltage)
+    data.update(diagnostics.fields(s))
     return data
 
 
@@ -44,6 +101,8 @@ def sample(length):
     # Synthetic bench examples only. No transport or logging side effects.
     data = bytearray([196, 36, 245, 18, 36, 0, 66, 22, 28, 130, 180, 0,
                       0, 0, 194, 141, 144, 3, 124, 96, 139, 42, 1])
+    data[11] = 1
+    data[12] = 64 if length == 20 else 0
     return json.dumps(display(decode_frame(bytes(data[:length]), config(length))))
 
 
@@ -56,17 +115,26 @@ def rows(path):
 class Replay:
     """Stream one row at a time, with bounded waits on old recording gaps."""
     def __init__(self, path):
-        self.rows = rows(path)
+        self.diagnostics = Diagnostics()
+        self.obd = str(path).endswith('_OBD2.jsonl')
+        self.rows = Path(path).open(encoding='utf8') if self.obd else rows(path)
         self.last = None
 
     def advance(self):
         row = next(self.rows, None)
         if row is None:
             return ""
+        if self.obd:
+            data = json.loads(row)
+            seconds = data["elapsed"]
+            data["delay"] = 0 if self.last is None else int(1000*min(5,max(.05,seconds-self.last)))
+            self.last = seconds
+            return json.dumps(data)
         seconds = row.time_seconds
         wait = 0 if self.last is None else min(5, max(.05, seconds - self.last))
         self.last = seconds
-        return json.dumps(dict(display(row.snapshot), delay=int(wait * 1000), elapsed=seconds))
+        self.diagnostics.observe(row.snapshot)
+        return json.dumps(dict(display(row.snapshot, self.diagnostics), delay=int(wait * 1000), elapsed=seconds))
 
     def close(self):
         self.rows.close()
@@ -74,15 +142,28 @@ class Replay:
 
 def restore(path):
     last = None
+    diagnostics = Diagnostics()
     for row in rows(path):
         last = row.snapshot
+        diagnostics.observe(last)
     if last is None:
         raise ValueError("No log rows")
-    return json.dumps(display(last))
+    return json.dumps(display(last, diagnostics))
 
 
 def previous(folder):
     path = most_recent_log(folder)
+    scans = [p for p in Path(folder).glob('*_OBD2.jsonl') if p.stat().st_size]
+    if scans:
+        newest = max(scans, key=lambda p:p.stat().st_mtime_ns)
+        if not path or newest.stat().st_mtime_ns > path.stat().st_mtime_ns:
+            with newest.open('rb') as f:
+                f.seek(max(0,newest.stat().st_size-524288))
+                for line in reversed(f.readlines()):
+                    try:
+                        return json.dumps(json.loads(line))
+                    except (ValueError,UnicodeError):
+                        continue
     return restore(path) if path else ""
 
 
@@ -94,6 +175,7 @@ class Session:
         self.reset()
 
     def reset(self):
+        self.diagnostics = Diagnostics()
         self.frames = UARTFrameDecoder(frame_length=None)
         self.detector = KnownProfileDetector()
         self.last = self.key = self.path = None
@@ -131,7 +213,8 @@ class Session:
                 self.count += 1
                 interval = stamp - self.last if self.last is not None else 0
                 self.last = stamp
-                result = display(s)
+                self.diagnostics.observe(s)
+                result = display(s, self.diagnostics)
                 try:
                     self.record(s, stamp)
                     result["log"] = self.path.name
