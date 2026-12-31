@@ -4,6 +4,7 @@ import json
 from datetime import datetime, timedelta
 from pathlib import Path
 
+from g2500_aldl.c1500 import COMPARISON_REFERENCES, tps_calibration_color
 from g2500_aldl.decoder import DecoderConfig, decode_frame
 from g2500_aldl.transport import KnownProfileDetector, UARTFrameDecoder
 from g2500_aldl.logging_io import format_log_row, log_header, most_recent_log
@@ -17,7 +18,7 @@ def config(length):
 
 
 def display(s):
-    return dict(rpm=s.rpm, mph=s.speed_mph, coolant=round(s.coolant_f, 1),
+    data = dict(rpm=s.rpm, mph=s.speed_mph, coolant=round(s.coolant_f, 1),
                 volts=round(s.battery_voltage, 1), throttle=round(s.tps_percent, 1),
                 map=round(s.map_kpa, 1), oxygen=round(s.oxygen_voltage, 3),
                 iac=s.iac_steps, int=s.integrator, blm=s.block_learn, knock=s.knock_count,
@@ -25,6 +26,17 @@ def display(s):
                 stream=s.data_standard.upper(), prom=f"{s.prom_id:04X}",
                 codes=[f"{c.code} {c.label}" for c in s.trouble_codes if not c.reserved],
                 raw=s.raw.hex(" ").upper())
+    if s.data_standard == "a058":
+        refs = COMPARISON_REFERENCES
+        data["notes"] = {
+            "rpm": "Idle " + refs["RPM"], "coolant": "Idle " + refs["Coolant Temp"],
+            "volts": "Idle " + refs["Battery Voltage"], "map": "Idle " + refs["MAP"],
+            "iac": "Idle " + refs["IAC"], "throttle": f"{s.tps_voltage:.2f} V",
+            "int": f"{(s.integrator - 128) * 100 / 128:+.1f}%",
+            "blm": f"{(s.block_learn - 128) * 100 / 128:+.1f}%",
+        }
+        data["tpsColor"] = tps_calibration_color(s.tps_percent, s.tps_voltage)
+    return data
 
 
 def sample(length):

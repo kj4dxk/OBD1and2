@@ -23,6 +23,13 @@ def encode(data):
 
 
 class MobileTest(unittest.TestCase):
+    def test_pickup_comparison_only(self):
+        data = json.loads(mobile.sample(20))
+        self.assertEqual(data["notes"]["rpm"], "Idle 550-650 RPM")
+        self.assertEqual(data["notes"]["throttle"], "0.55 V")
+        self.assertEqual(data["tpsColor"], "#39ff14")
+        self.assertNotIn("notes", json.loads(mobile.sample(23)))
+
     def test_both_profiles_and_log_round_trip(self):
         with tempfile.TemporaryDirectory() as folder:
             session = mobile.Session(folder)

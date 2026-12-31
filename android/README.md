@@ -2,7 +2,21 @@
 
 This Android 10+ variant targets the KIDS712 in landscape. The APK bundles Python and supports 32-bit and 64-bit ARM. No Termux, root, network connection or Google services are required. The custom ROM must support USB host mode for live input.
 
+## Latest downloads
+
+| Platform and project | Download |
+| --- | --- |
+| [Windows x64](https://github.com/kj4dxk/OBD1and2#readme) | [Windows EXE](https://github.com/kj4dxk/OBD1and2/releases/latest/download/OBD1and2.exe) |
+| [Android 10+ · KIDS712](https://github.com/kj4dxk/OBD1and2/tree/main/android) | [ARM APK · 0.1.1 preview](https://github.com/kj4dxk/OBD1and2/releases/download/android-v0.1.1/OBD1and2-Android.apk) |
+| [Waveshare ESP32-S3](https://github.com/kj4dxk/obd1and2s3#readme) | [Touch LCD-7 · 800 × 480](https://github.com/kj4dxk/obd1and2s3/releases/latest/download/OBD1and2-Touch7.bin) · [LCD-7B · 1024 × 600](https://github.com/kj4dxk/obd1and2s3/releases/latest/download/OBD1and2-LCD7B.bin) |
+
+The Android preview is debug-signed for sideloading. Check the [S3 flashing instructions](https://github.com/kj4dxk/obd1and2s3/releases/latest) before writing a full flash image.
+
+The 1991 C1500 A058 warm-idle ranges and throttle comparisons come from [Michael Donini’s ALDL project](https://github.com/michaeldonini/aldl) at `9c9ddb8` (access may be required). See the [integration notes](https://github.com/kj4dxk/OBD1and2/blob/main/docs/C1500-Integration.md) for reference conditions and Windows features.
+
 ![Android 10 gauges showing synthetic A179 readings](gauges.png)
+
+On A058, Sensors shows the warm-idle references, TPS voltage and percentage corrections alongside the INT and BLM counts. Amber TPS voltage indicates a reading outside the contributor's comparison window at closed or wide-open throttle.
 
 ## Using it
 

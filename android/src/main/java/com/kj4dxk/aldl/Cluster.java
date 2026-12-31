@@ -78,7 +78,11 @@ final class Cluster extends View {
     private void cell(Canvas c,int i,int column,int row,boolean strip){
         int x=16+column*244,y=strip?385:85+row*136;
         box(c,x,y,236,strip?94:126,PANEL);
+        JSONObject notes=values.optJSONObject("notes");
+        String note=notes==null?"":notes.optString(keys[i],"");
+        int tint=i==5 && values.has("tpsColor") ? Color.parseColor(values.optString("tpsColor")) : GRAY;
         text(c,labels[i],x+16,y+29,21,GRAY,203,false);
+        if(!strip && !note.isEmpty()) text(c,note,x+16,y+49,17,tint,203,false);
         text(c,value(i),x+15,y+(strip?76:93),strip?38:44,WHITE,134,false);
         text(c,units[i],x+160,y+(strip?74:91),22,BLUE,68,false);
     }
