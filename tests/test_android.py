@@ -112,6 +112,36 @@ class MobileTest(unittest.TestCase):
             self.assertEqual(json.loads(replay.advance())['codes'], sample['codes'])
             replay.close()
 
+    def test_startup_example_is_not_a_recording(self):
+        with tempfile.TemporaryDirectory() as folder:
+            view = json.loads(mobile.startup(folder))
+            self.assertTrue(view['example'])
+            self.assertEqual((view['stream'], view['rpm'], view['frames']), ('A179', 550, 4))
+            self.assertEqual(view['codes'], [])
+            self.assertEqual(list(Path(folder).iterdir()), [])
+
+    def test_import_survives_bad_log_and_yields_to_newer_live_data(self):
+        import os
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            source = root / 'input.txt'
+            cfg = DecoderConfig(data_standard='a058')
+            raw = bytearray(20)
+            raw[7] = 30
+            source.write_bytes(mobile.log_header(cfg) + mobile.format_log_row(decode_frame(raw,cfg), 0))
+            mobile.install_history(root, source)
+            source.write_text('bad')
+            with self.assertRaises(ValueError):
+                mobile.install_history(root, source)
+            (root/'broken_LOG.txt').write_text('bad')
+            (root/'bad_OBD2.jsonl').write_text('{')
+            restored = json.loads(mobile.startup(root))
+            self.assertEqual(restored['rpm'],750)
+            self.assertNotIn('example',restored)
+            os.utime(root/'startup-history.txt',(100,100))
+            mobile.Session(root).record(decode_frame(bytes(23),mobile.config(23)),10)
+            self.assertEqual(json.loads(mobile.startup(root))['stream'],'A179')
+
     def test_gap_resets_confirmation(self):
         with tempfile.TemporaryDirectory() as folder:
             session = mobile.Session(folder)

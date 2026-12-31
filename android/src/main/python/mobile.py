@@ -8,7 +8,7 @@ from pathlib import Path
 from g2500_aldl.c1500 import COMPARISON_REFERENCES, tps_calibration_color
 from g2500_aldl.decoder import DecoderConfig, decode_frame
 from g2500_aldl.transport import KnownProfileDetector, UARTFrameDecoder
-from g2500_aldl.logging_io import format_log_row, log_header, most_recent_log
+from g2500_aldl.logging_io import format_log_row, log_header
 from g2500_aldl.logs import read_winaldl_log
 
 
@@ -152,19 +152,59 @@ def restore(path):
 
 
 def previous(folder):
-    path = most_recent_log(folder)
-    scans = [p for p in Path(folder).glob('*_OBD2.jsonl') if p.stat().st_size]
-    if scans:
-        newest = max(scans, key=lambda p:p.stat().st_mtime_ns)
-        if not path or newest.stat().st_mtime_ns > path.stat().st_mtime_ns:
-            with newest.open('rb') as f:
-                f.seek(max(0,newest.stat().st_size-524288))
-                for line in reversed(f.readlines()):
-                    try:
-                        return json.dumps(json.loads(line))
-                    except (ValueError,UnicodeError):
-                        continue
-    return restore(path) if path else ""
+    folder = Path(folder)
+    candidates = [p for pattern in ('*_LOG.txt', '*_OBD2.jsonl', 'startup-history.txt')
+                  for p in folder.glob(pattern) if p.is_file()]
+    for path in sorted(candidates, key=lambda p:p.stat().st_mtime_ns, reverse=True):
+        try:
+            if path.suffix == '.jsonl':
+                with path.open('rb') as f:
+                    f.seek(max(0, path.stat().st_size - 524288))
+                    for line in reversed(f.readlines()):
+                        try:
+                            frame = json.loads(line)
+                        except (ValueError, UnicodeError):
+                            continue
+                        if isinstance(frame, dict) and frame.get('stream') == 'OBD-II' and 'pids' in frame:
+                            return json.dumps(frame)
+            else:
+                frame = json.loads(restore(path))
+                frame['log'] = path.name
+                return json.dumps(frame)
+        except (ValueError, OSError, csv.Error, OverflowError):
+            continue
+    return ""
+
+
+def startup(folder):
+    saved = previous(folder)
+    if saved:
+        return saved
+    # Same four synthetic A179 warm-idle frames as the Waveshare dashboard.
+    # Keep these separate from the fault-injection samples and live recordings.
+    history = Diagnostics()
+    for j in (3, 2, 1, 0):
+        raw = bytes([196 - 4*(j==2), 36, 245, 18+j, 36+j, 0, 66+j, 22-j%2,
+                     28, 130+j, 41+j if j%2 else 178+j, 0, 0, 0,
+                     130 if j%2 else 194, 141-j%2, 144, 3, 124, 96-4*j, 139, 42, 1])
+        sample_frame = decode_frame(raw, config(23))
+        history.observe(sample_frame)
+    return json.dumps(dict(display(sample_frame, history), example=True, log='Built-in G2500 example'))
+
+
+def install_history(folder, path):
+    """Validate the whole file before replacing the private startup copy."""
+    import os
+    from shutil import copyfile
+    frame = json.loads(restore(path))
+    destination = Path(folder) / 'startup-history.txt'
+    pending = destination.with_suffix('.tmp')
+    try:
+        copyfile(path, pending)
+        os.replace(pending, destination)
+    finally:
+        pending.unlink(missing_ok=True)
+    return json.dumps(dict(frame, log=destination.name))
 
 
 class Session:

@@ -22,6 +22,12 @@ On A058, Sensors shows the warm-idle references, TPS voltage and percentage corr
 
 Open Source and choose 1991 C1500 to mark live events, review recorded A058 logs, set a known-good baseline or compare two runs. Export the log and matching .marks.jsonl separately. [How to read the reports](../docs/C1500-Integration.md#road-tests-for-published-a058).
 
+## Startup without a cable
+
+Gauges restores the newest readable recording or imported history as **SAVED**. If there is no usable history, **SAMPLE** shows the four G2500 warm-idle example frames used on the Waveshare. The example is simulated and never written to live logs. Selecting a cable keeps the displayed readings until real data arrives.
+
+Choose **Logs → Use WinALDL log at startup** to keep a private copy of an A058 or A179 recording on the tablet. A newer live recording takes priority on the next launch. Ordinary replay does not replace the startup copy.
+
 ## Using it
 
 The left tabs fit a 1024 × 600 landscape display. Gauges opens first. Tap the DTC count or the fault strip to inspect codes. Swipe vertically or use Previous and Next on long lists.

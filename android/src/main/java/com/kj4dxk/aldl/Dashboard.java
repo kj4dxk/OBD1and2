@@ -43,13 +43,14 @@ public final class Dashboard extends Activity {
             try {
                 if (!Python.isStarted()) Python.start(new AndroidPlatform(getApplicationContext()));
                 core = Python.getInstance().getModule("mobile");
-                String saved = core.callAttr("previous", logs.getAbsolutePath()).toString();
+                String saved = core.callAttr("startup", logs.getAbsolutePath()).toString();
+                boolean example = new JSONObject(saved).optBoolean("example");
                 ui.post(() -> {
                     ready = true;
-                    screen.status = "Choose a USB cable or open a log";
-                    if (!saved.isEmpty()) show(saved, "SAVED");
+                    screen.status = example ? "G2500 example / waiting for input" : "Restored history / waiting for input";
+                    show(saved, example ? "SAMPLE" : "SAVED");
                 });
-            } catch (RuntimeException e) {
+            } catch (RuntimeException | JSONException e) {
                 ui.post(() -> {
                     ready = core != null;
                     screen.status = ready ? "Could not restore last log" : "Decoder unavailable";
@@ -209,10 +210,7 @@ public final class Dashboard extends Activity {
         active = true;
         screen.status = useObd?"Looking for an OBDLink response":"Waiting for ALDL • " + rate + " baud";
         screen.counters = new JSONObject();
-        if (screen.source.equals("SAMPLE") || useObd!=screen.isObd()) {
-            screen.source = "WAITING";
-            screen.values = new JSONObject();
-        }
+        // Keep the previous readings and their source label until a valid live frame arrives.
         worker.execute(() -> {
             UsbDeviceConnection connection = null;
             try {
@@ -283,12 +281,14 @@ public final class Dashboard extends Activity {
 
     void logsMenu() {
         if (!ready) return;
-        String[] actions={"Replay recorded log","Open external log","Export log or bookmarks","1991 road reports"};
+        String[] actions={"Replay recorded log","Open external log","Export log or bookmarks","1991 road reports","Use WinALDL log at startup"};
         new AlertDialog.Builder(this).setTitle("Log library").setItems(actions, (d, i) -> {
             if(i==1)startActivityForResult(new Intent(Intent.ACTION_OPEN_DOCUMENT)
                     .addCategory(Intent.CATEGORY_OPENABLE).setType("*/*"),1);
             else if(i==2)exportLog();
             else if(i==3)roadMenu();
+            else if(i==4)startActivityForResult(new Intent(Intent.ACTION_OPEN_DOCUMENT)
+                    .addCategory(Intent.CATEGORY_OPENABLE).setType("*/*"),3);
             else {
                 String[] files=logs.list((dir,n)->n.endsWith("_LOG.txt") || n.endsWith("_OBD2.jsonl"));
                 if(files==null||files.length==0){toast("No live logs yet");return;}
@@ -377,6 +377,31 @@ public final class Dashboard extends Activity {
                 } catch (Exception e) { toast("Export failed"); }
             }).start();
         } else if (request == 1) replay(uri,null);
+        else if (request == 3) {
+            disconnect("Loading history");
+            int id=generation;
+            worker.execute(() -> {
+                File tmp=new File(getCacheDir(),"startup.txt");
+                try {
+                    try(InputStream in=getContentResolver().openInputStream(uri);
+                        OutputStream out=new FileOutputStream(tmp)){copy(in,out);}
+                    if(id!=generation)return;
+                    String saved=core.callAttr("install_history",logs.getAbsolutePath(),tmp.getPath()).toString();
+                    ui.post(()->{
+                        if(id!=generation)return;
+                        screen.counters=new JSONObject();
+                        show(saved,"SAVED");
+                        screen.status="Imported history / waiting for input";
+                        toast("Saved for startup");
+                    });
+                } catch(Exception e){
+                    ui.post(()->{if(id==generation){
+                        screen.status="Could not import history";
+                        toast("Choose a valid A058 or A179 WinALDL log");
+                    }});
+                } finally {tmp.delete();}
+            });
+        }
     }
 
     private void replay(Uri uri, File local) {
