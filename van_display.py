@@ -370,7 +370,7 @@ class VanDisplay:
         for name,command in [('Config',self.configure_vehicle),('Dashboard',self.show_dashboard),('Focused',self.show_focused),('Gauges',self.show_gauges),('Maps',self.show_maps),
                              ('Log',self.show_log),*([('Database',self.show_database)] if self.database is not None else []),('Specification',self.open_specification),('Clear Faults',self.clear_faults)]:
             self.add_navigation(name,command)
-        if self.features_enabled:self.add_navigation('AI Advisor',self.show_advisor,before=self.nav_rows['Log'])
+        if self.features_enabled:self.add_navigation('AI Advisor',self.show_advisor,before=self.nav_rows.get('Database',self.nav_rows['Specification']))
         self.sidebar_version=tk.Label(self.sidebar,text=__version__+'\n'+self.settings.connection_label,bg='#202020',fg='#999999',
                  font=('Segoe UI',-11),anchor='w',justify='left')
         self.sidebar_version.pack(side='bottom',fill='x',padx=18,pady=18)
@@ -508,7 +508,7 @@ class VanDisplay:
         if 'AI Advisor' in self.pages:self.pages.pop('AI Advisor').destroy()
         if self.active_page=='AI Advisor':self.show_focused()
         if self.features_enabled and 'AI Advisor' not in self.nav_buttons:
-            self.add_navigation('AI Advisor',self.show_advisor,before=self.nav_rows['Log'])
+            self.add_navigation('AI Advisor',self.show_advisor,before=self.nav_rows.get('Database',self.nav_rows['Specification']))
         elif not self.features_enabled and 'AI Advisor' in self.nav_buttons:
             self.nav_rows.pop('AI Advisor').destroy()
             self.nav_buttons.pop('AI Advisor');self.nav_indicators.pop('AI Advisor')
