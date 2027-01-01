@@ -251,24 +251,24 @@ class AdvisorUITests(unittest.TestCase):
             config=AppConfig.load(ensure_user_configuration(Path(td)/'config.toml'))
             ui=VanDisplay(root,settings=config,offline=True,log_directory=Path(td)/'logs')
             try:
-                self.assertNotIn('AI Advisor',ui.nav_buttons)
+                self.assertIn('AI Advisor',ui.nav_buttons)
                 for standard in ('a058','legacy_0','a179'):
                     ui.settings=replace(config,decoder=DecoderConfig(data_standard=standard))
                     ui.reset_disturbance();ui.refresh_feature_scope()
                     enabled=standard!='a179'
-                    self.assertEqual('AI Advisor' in ui.nav_buttons,enabled)
+                    self.assertIn('AI Advisor',ui.nav_buttons)
                     self.assertEqual(any(r[1]=='Stumble Cnt' for r in ui.rows()),enabled)
+                    ui.show_advisor();root.update_idletasks()
+                    self.assertIn('AI Advisor',ui.pages)
                     if enabled:
-                        ui.show_advisor();root.update_idletasks()
-                        self.assertIn('AI Advisor',ui.pages)
                         s=snapshot(standard=standard)
                         values=display_values(s,latest=True,show_tps_voltage=ui.features_enabled)
                         index=8 if standard=='legacy_0' else 6
                         # Determine the legacy sensor index from the actual definition.
                         if standard=='legacy_0':index=list(s.sensors).index('TPS')
                         self.assertIn('V)',values[index])
-                self.assertEqual(ui.active_page,'Focused')
-                self.assertNotIn('AI Advisor',ui.pages)
+                self.assertEqual(ui.active_page,'AI Advisor')
+                self.assertIn('AI Advisor',ui.pages)
             finally:ui.close();root.mainloop()
 
 

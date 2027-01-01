@@ -11,22 +11,31 @@ final class Cluster extends View {
         WHITE=0xfff4f9fa, GRAY=0xffa5bcc7, GREEN=0xff5ce5b4, BLUE=0xff63c7ff, AMBER=0xffffc263;
     private final Dashboard activity;
     private final Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
-    private final String[] obdPages={"Gauges","Live PIDs","Focused","DTCs","Readiness","ECUs","Raw data","Logs","Info","Config"};
-    private final String[] pages={"Gauges","Dashboard","Focused","DTCs","Flags","Maps","Raw data","Logs","Advisor","Config"};
+    private final String[] obdPages={"Gauges","Live PIDs","Focused","DTCs","Readiness","ECUs","Raw data","Logs","Advisor","Config","About"};
+    private final String[] pages={"Gauges","Dashboard","Focused","DTCs","Flags","Maps","Raw data","Logs","Advisor","Config","About"};
     private final String[] keys={"rpm","mph","coolant","volts","map","throttle","oxygen","iac","int","blm","knock","cross"};
     private final String[] labels={"Engine","Speed","Coolant","Battery","MAP","Throttle","Oxygen","IAC","Integrator","Block learn","Knocks","O2 crosses"};
     private final String[] units={"rpm","mph","°F","V","kPa","%","V","steps","","","",""};
     JSONObject values = new JSONObject(), counters = new JSONObject();
     String source="WAITING", status="Starting decoder";
+    String aboutUpdate="Checking GitHub…", aboutContributors="Loading contributors…";
+    private final String appVersion;
     int page;
     long last;
+    private boolean menuExpanded;
     private float scale, left, top;
 
     Cluster(Dashboard context) {
         super(context);
         activity=context;
+        String version;
+        try{
+            android.content.pm.PackageInfo info=context.getPackageManager().getPackageInfo(context.getPackageName(),0);
+            version="Android "+info.versionName+"  /  build "+info.getLongVersionCode();
+        }catch(android.content.pm.PackageManager.NameNotFoundException e){version="Android version unavailable";}
+        appVersion=version;
         setClickable(true);
-        setContentDescription("ALDL dashboard. Tap readings to change page, Source to choose a cable or log.");
+        setContentDescription("ALDL dashboard. Tap the menu button to navigate, or Source to choose a cable or log.");
     }
 
     private void text(Canvas c, String str, float x,float y,float size,int color,float width,boolean centered) {
@@ -48,11 +57,14 @@ final class Cluster extends View {
 
     private String value(int i) { return values.optString(keys[i],"—"); }
 
-    private void dial(Canvas c,int index,float x,int color,float maximum) {
-        float y=235, r=135;
+    private void dial(Canvas c,int index,float x,int color,float maximum,boolean focus) {
+        // Give the primary Gauges page a little more visual weight on compact
+        // displays, where the whole dashboard otherwise scales down uniformly.
+        float compact=focus?1:Math.max(0,Math.min(1,(.86f-scale)/.18f));
+        float y=focus?235:235-10*compact, r=focus?145:135+15*compact;
         float ratio=(float)Math.min(1,Math.max(0,values.optDouble(keys[index],0)/maximum));
         p.setStyle(Paint.Style.STROKE);
-        p.setStrokeWidth(16);
+        p.setStrokeWidth(16+2*compact);
         p.setColor(LINE);
         c.drawArc(x-r,y-r,x+r,y+r,140,260,false,p);
         p.setColor(color);
@@ -61,19 +73,20 @@ final class Cluster extends View {
         for(int i=0;i<=20;i++){
             double angle=Math.toRadians(140+13*i);
             float a=(float)Math.cos(angle), b=(float)Math.sin(angle);
-            float end=i%5==0?108:116;
+            float end=r-(i%5==0?27:19);
             p.setColor(i%5==0?WHITE:GRAY);
-            c.drawLine(x+a*123,y+b*123,x+a*end,y+b*end,p);
+            c.drawLine(x+a*(r-12),y+b*(r-12),x+a*end,y+b*end,p);
         }
         p.setStyle(Paint.Style.FILL);
         p.setColor(color);
         double angle=Math.toRadians(140+260*ratio);
         if(values.has(keys[index])) c.drawCircle(x+r*(float)Math.cos(angle),y+r*(float)Math.sin(angle),11,p);
-        text(c,labels[index],x,206,23,GRAY,163,true);
-        text(c,value(index),x,273,64,WHITE,185,true);
-        text(c,units[index],x,312,22,color,110,true);
-        text(c,"0",x-103,364,19,GRAY,60,true);
-        text(c,Integer.toString((int)maximum),x+103,364,19,GRAY,70,true);
+        float labelSize=23+2*compact, valueSize=64+8*compact, unitSize=22+2*compact;
+        text(c,labels[index],x,y-29,labelSize,GRAY,163,true);
+        text(c,value(index),x,y+38,valueSize,WHITE,185,true);
+        text(c,units[index],x,y+77,unitSize,color,110,true);
+        text(c,"0",x-(r-32),y+129,19+compact,GRAY,60,true);
+        text(c,Integer.toString((int)maximum),x+(r-32),y+129,19+compact,GRAY,70,true);
     }
 
     private void cell(Canvas c,int i,int column,int row,boolean strip){
@@ -88,6 +101,13 @@ final class Cluster extends View {
         text(c,units[i],x+160,y+(strip?74:91),22,BLUE,68,false);
     }
 
+    private void gaugeCell(Canvas c,float x,float y,float width,String label,String reading,String unit,int tint){
+        box(c,x,y,width,46,PANEL);
+        text(c,label,x+12,y+17,16,GRAY,width-24,false);
+        text(c,reading,x+12,y+42,27,WHITE,width-94,false);
+        text(c,unit,x+width-74,y+40,16,tint,66,false);
+    }
+
     private void detail(Canvas c,int row,String label,String val) {
         int y=86+row*50;
         box(c,16,y,968,46,PANEL);
@@ -95,7 +115,8 @@ final class Cluster extends View {
         text(c,val,242,y+31,23,WHITE,725,false);
     }
 
-    private static final int RAIL=172, HEIGHT=680;
+    private static final int RAIL=172, HEIGHT=680, MENU_STEP=59;
+    private static final int GAUGE_HEIGHT=580;
     private int offset, limit, metric;
     private float startY;
     private final String[] metrics={"Samples","BLM","INT","O2 volts"};
@@ -237,22 +258,32 @@ final class Cluster extends View {
     @Override protected void onDraw(Canvas c){
         super.onDraw(c);
         c.drawColor(BG);
-        scale=Math.min(getWidth()/(1000f+RAIL),getHeight()/(float)HEIGHT);
-        left=(getWidth()-(1000+RAIL)*scale)/2; top=(getHeight()-HEIGHT*scale)/2;
+        boolean showMenu=page!=0||menuExpanded;
+        float layoutWidth=showMenu?1000+RAIL:1000, layoutHeight=showMenu?HEIGHT:GAUGE_HEIGHT;
+        scale=Math.min(getWidth()/layoutWidth,getHeight()/layoutHeight);
+        left=(getWidth()-layoutWidth*scale)/2; top=(getHeight()-layoutHeight*scale)/2;
         c.save(); c.translate(left,top); c.scale(scale,scale);
         double age=(SystemClock.elapsedRealtime()-last)/1000.0;
         if(source.equals("LIVE") && age>=5) source="STALE";
         int count=array("codes").length();
-        for(int i=0;i<pages.length;i++){
-            int y=i*68;
-            box(c,5,y+3,164,62,i==page?LINE:PANEL);
-            if(i==page)box(c,5,y+9,5,50,GREEN);
-            String title=isObd()?obdPages[i]:pages[i];
-            text(c,title+(i==3&&count>0?"  "+count:""),20,y+42,23,
-                    i==3&&count>0?AMBER:i==page?GREEN:GRAY,142,false);
+        if(showMenu){
+            for(int i=0;i<pages.length;i++){
+                int y=i*MENU_STEP;
+                box(c,5,y+2,164,55,i==page?LINE:PANEL);
+                if(i==page)box(c,5,y+8,5,43,GREEN);
+                String title=isObd()?obdPages[i]:pages[i];
+                text(c,title+(i==3&&count>0?"  "+count:""),20,y+38,23,
+                        i==3&&count>0?AMBER:i==page?GREEN:GRAY,142,false);
+            }
+            c.translate(RAIL,0);
         }
-        c.translate(RAIL,0);
-        text(c,"OBD1and2",18,48,31,WHITE,178,false);
+        if(!showMenu){
+            box(c,8,7,58,58,PANEL);
+            p.setStyle(Paint.Style.STROKE);p.setStrokeWidth(4);p.setColor(WHITE);
+            for(int i=0;i<3;i++)c.drawLine(22,23+i*13,52,23+i*13,p);
+            p.setStyle(Paint.Style.FILL);
+        }
+        text(c,"OBD1and2",showMenu?18:80,48,31,WHITE,showMenu?178:125,false);
         text(c,source,216,46,22,source.equals("LIVE")?GREEN:AMBER,115,false);
         text(c,values.optString("stream","ALDL 160"),357,46,23,BLUE,143,false);
         String info=source.equals("OFFLINE") ? "Last values / log stopped"
@@ -264,10 +295,22 @@ final class Cluster extends View {
         box(c,811,6,173,64,GREEN);
         text(c,"Source",898,46,25,BG,150,true);
         limit=0;
-        if(page==0){
-            dial(c,0,171,GREEN,6000);
-            dial(c,1,500,BLUE,120);
-            dial(c,2,829,AMBER,300);
+        if(page==0&&!showMenu){
+            dial(c,0,180,GREEN,6000,true);
+            dial(c,1,500,BLUE,120,true);
+            dial(c,2,820,AMBER,300,true);
+            if(isObd()){
+                int[] sensors={3,4,5,8,9};
+                for(int i=0;i<sensors.length;i++)
+                    gaugeCell(c,16+(i%3)*328,410+(i/3)*52,316,
+                            i==3?"Short trim":i==4?"Long trim":labels[sensors[i]],value(sensors[i]),units[sensors[i]],BLUE);
+                gaugeCell(c,16+2*328,462,316,"Primary ECU",values.optString("prom","—"),array("pids").length()+" PIDs",BLUE);
+            }else for(int i=0;i<8;i++)
+                gaugeCell(c,16+(i%4)*244,410+(i/4)*52,236,labels[i+3],value(i+3),units[i+3],BLUE);
+        }else if(page==0){
+            dial(c,0,171,GREEN,6000,false);
+            dial(c,1,500,BLUE,120,false);
+            dial(c,2,829,AMBER,300,false);
             if(isObd()){
                 int[] sensors={3,4,5,8,9};
                 for(int i=0;i<5;i++)cell(c,sensors[i],i%4,i/4,true);
@@ -313,6 +356,16 @@ final class Cluster extends View {
             button(c,16,577,337,"USB and sample rate",false);
             button(c,363,577,238,"Specification",false);
             button(c,611,577,373,"Update from GitHub",true);
+        }else if(page==10){
+            detail(c,0,"Version",appVersion);
+            detail(c,1,"Built by","@kj4dxk");
+            detail(c,2,"GitHub update",aboutUpdate);
+            text(c,"Contributors on GitHub  ·  top contributors",30,282,24,BLUE,900,false);
+            String[] people=aboutContributors.split("\\n");
+            for(int i=0;i<Math.min(people.length,10);i++)
+                text(c,people[i],38,320+i*27,21,WHITE,880,false);
+            button(c,16,609,465,"Check / install update",false);
+            button(c,499,609,485,"Full contributor list",false);
         }else if(!values.has("raw")){
             text(c,"Waiting for ALDL data",500,295,38,WHITE,870,true);
             text(c,"Choose Source for USB, a sample or a saved log.",500,355,25,GRAY,890,true);
@@ -321,7 +374,11 @@ final class Cluster extends View {
         else if(page==4)bits(c,true);
         else if(page==5)maps(c);
         else if(page==6)bits(c,false);
-        if(page==0||page==1){
+        if(page==0&&!showMenu){
+            box(c,16,520,968,50,count>0?0xff482c20:PANEL);
+            text(c,!values.has("codes")?"Waiting for ALDL data":isObd()&&count==0&&array("unread").length()>0?"DTC services unavailable - see details":count>0?"DTC   "+array("codes").optString(0)+(count>1?"   +"+(count-1):""):"No codes reported in this frame",34,552,21,count>0?AMBER:GRAY,775,false);
+            text(c,"View DTCs",899,552,20,BLUE,145,true);
+        }else if(page==0||page==1){
             box(c,16,598,968,67,count>0?0xff482c20:PANEL);
             text(c,!values.has("codes")?"Waiting for ALDL data":isObd()&&count==0&&array("unread").length()>0?"DTC services unavailable - see details":count>0?"DTC   "+array("codes").optString(0)+(count>1?"   +"+(count-1):""):"No codes reported in this frame",34,641,24,count>0?AMBER:GRAY,775,false);
             text(c,"View DTCs",899,641,21,BLUE,145,true);
@@ -333,18 +390,24 @@ final class Cluster extends View {
     void resetPaging(){offset=0;}
     private void select(int i){
         if(i==7)activity.logsMenu();
-        else if(i==8){if(isObd())activity.spec();else activity.advisor();}
-        else {page=i;offset=0;}
+        else if(i==8)activity.advisor();
+        else {page=i;offset=0;menuExpanded=false;if(i==10)activity.refreshAbout();}
         invalidate();
     }
     @Override public boolean onTouchEvent(MotionEvent event){
         if(scale<=0)return true;
-        float x=(event.getX()-left)/scale-RAIL,y=(event.getY()-top)/scale;
+        boolean showMenu=page!=0||menuExpanded;
+        float viewportX=(event.getX()-left)/scale;
+        float x=viewportX-(showMenu?RAIL:0),y=(event.getY()-top)/scale;
         if(event.getAction()==MotionEvent.ACTION_DOWN)startY=y;
-        if(event.getAction()!=MotionEvent.ACTION_UP || y<0||y>=HEIGHT||x< -RAIL||x>=1000)return true;
-        if(x<0)select((int)y/68);
+        if(event.getAction()!=MotionEvent.ACTION_UP || y<0||y>=(showMenu?HEIGHT:GAUGE_HEIGHT)||
+                (showMenu?(x< -RAIL||x>=1000):(x<0||x>=1000)))return true;
+        if(x<0)select((int)y/MENU_STEP);
+        else if(!showMenu&&page==0&&viewportX<72&&y<76)menuExpanded=true;
         else if(y<=76&&x>=805)activity.choose();
         else if(page==9&&y>=570){if(x<358)activity.choose();else if(x<606)activity.spec();else activity.updateApp();}
+        else if(page==10&&y>=600){if(x<490)activity.updateApp();else activity.openContributors();}
+        else if(page==0&&!showMenu&&y>=520)select(3);
         else if((page==0||page==1)&&y>=590)select(3);
         else if(!isObd()&&page==5&&y>=80&&y<=145)metric=Math.min(3,(int)x/244);
         else if(limit>0 && (Math.abs(y-startY)>45||y>=601)){
@@ -359,7 +422,8 @@ final class Cluster extends View {
                     .setMessage(source+"   "+values.optString("stream")+"   "+row.optString(2)+"\n\n"+note)
                     .setPositiveButton("Close",null).show();
             }
-        }else if(page==0||page==1)performClick();
+        }else if(page==0&&!showMenu){}
+        else if(page==0||page==1)performClick();
         invalidate();
         return true;
     }

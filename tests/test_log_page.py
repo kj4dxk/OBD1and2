@@ -31,13 +31,14 @@ class LogPageTests(unittest.TestCase):
                 (directory/'wrong_LOG.txt').write_text('ignore')
                 self.assertEqual(most_recent_log(directory),new)
                 ui.refresh_log_page()
-                self.assertEqual(ui.log_path_entry.get(),str(new.resolve()))
+                self.assertEqual(Path(ui.log_path_entry.get()),new.resolve())
                 self.assertEqual(ui.log_path_entry.cget('state'),'readonly')
                 with patch('os.startfile',create=True) as start:
                     ui.open_latest_log();start.assert_called_with(str(new))
                     ui.open_latest_log_folder();start.assert_called_with(str(directory))
                 with patch.object(root,'clipboard_clear') as clear,patch.object(root,'clipboard_append') as append:
-                    ui.copy_latest_log_path();clear.assert_called_once();append.assert_called_once_with(str(new.resolve()))
+                    ui.copy_latest_log_path();clear.assert_called_once();append.assert_called_once()
+                    self.assertEqual(Path(append.call_args.args[0]),new.resolve())
                 new.unlink();ui.refresh_log_page();self.assertEqual(ui.log_path,old)
                 old.unlink();ui.refresh_log_page();self.assertIsNone(ui.log_path)
                 with patch('g2500_aldl.logging_io.most_recent_log',side_effect=OSError('unavailable')):
