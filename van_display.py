@@ -369,9 +369,8 @@ class VanDisplay:
         self.nav_rows={}
         self.nav_icons={'Dashboard':'\ue80f','Focused':'\ue71d','Gauges':'\ue9d9','Maps':'\ue80a','Log':'\ue8a5','Database':'\ue8f1','Config':'\ue713','Specification':'\ue8a5','Clear Faults':'\ue7ba','AI Advisor':'\ue99a'}
         for name,command in [('Config',self.configure_vehicle),('Dashboard',self.show_dashboard),('Focused',self.show_focused),('Gauges',self.show_gauges),('Maps',self.show_maps),
-                             ('Log',self.show_log),*([('Database',self.show_database)] if self.database is not None else []),('Specification',self.open_specification),('Clear Faults',self.clear_faults)]:
+                             ('Log',self.show_log),('AI Advisor',self.show_advisor),*([('Database',self.show_database)] if self.database is not None else []),('Specification',self.open_specification),('Clear Faults',self.clear_faults)]:
             self.add_navigation(name,command)
-        self.add_navigation('AI Advisor',self.show_advisor)
         self.sidebar_version=tk.Label(self.sidebar,text=__version__+'\n'+self.settings.connection_label,bg='#202020',fg='#999999',
                  font=('Segoe UI',-11),anchor='w',justify='left')
         self.sidebar_version.pack(side='bottom',fill='x',padx=18,pady=18)
@@ -509,7 +508,7 @@ class VanDisplay:
         if 'AI Advisor' in self.pages:self.pages.pop('AI Advisor').destroy()
         if self.active_page=='AI Advisor':self.show_focused()
         if 'AI Advisor' not in self.nav_buttons:
-            self.add_navigation('AI Advisor',self.show_advisor)
+            self.add_navigation('AI Advisor',self.show_advisor,before=self.nav_rows.get('Database',self.nav_rows['Specification']))
         self.update_sidebar()
 
     def reset_disturbance(self):
