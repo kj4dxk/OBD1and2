@@ -163,6 +163,8 @@ def windows_export(source, destination):
                 break  # a capture may be appending its last cycle
             frame = json.loads(line)
             stamp = frame.get('utc') or (start + timedelta(seconds=frame['elapsed'])).isoformat()
+            out.write(json.dumps(dict(type='snapshot',time=stamp,source='android',frame=frame),
+                                 ensure_ascii=False,allow_nan=False)+'\n')
             for ecu, code, _, _, _, raw in frame['pids']:
                 pid = int(code, 16)
                 spec = PIDS[pid]
@@ -175,3 +177,9 @@ def windows_export(source, destination):
                 emit('dtc', ecu=ecu, category=category, codes=codes, raw='')
             for category in frame['unread']:
                 emit('error', error=category + ' DTC service unavailable')
+
+
+def advisor(path):
+    from obd1and2.advisor import analyze
+    report, prompt = analyze(path)
+    return json.dumps(dict(report=report, prompt=prompt))

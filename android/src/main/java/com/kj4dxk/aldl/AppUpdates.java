@@ -12,6 +12,7 @@ import java.net.*;
 import java.security.MessageDigest;
 import java.util.Arrays;
 import java.util.Locale;
+import java.util.function.Consumer;
 import org.json.*;
 
 final class AppUpdates {
@@ -74,6 +75,46 @@ final class AppUpdates {
             if(releases.length()<20)break;
         }
         throw new IOException("No published Android version found.");
+    }
+
+    void about(Consumer<String> updateResult,Consumer<String> contributorResult){
+        new Thread(()->{
+            String update;
+            try{
+                String current=app.getPackageManager().getPackageInfo(app.getPackageName(),0).versionName;
+                JSONObject release=latest();
+                String available=release.getString("tag_name").substring(9);
+                update=compare(available,current)>0
+                        ?"Android "+available+" is available."
+                        :"Android "+current+" is up to date.";
+            }catch(Exception e){update="Could not check GitHub: "+String.valueOf(e.getMessage());}
+
+            String contributors;
+            try{
+                HttpURLConnection conn=open("https://api.github.com/repos/"+REPO+"/contributors?per_page=100");
+                JSONArray people;
+                try(BufferedReader in=new BufferedReader(new InputStreamReader(conn.getInputStream(),"UTF-8"))){
+                    StringBuilder data=new StringBuilder();String line;
+                    while((line=in.readLine())!=null){data.append(line);if(data.length()>1000000)throw new IOException("Unexpected contributor data");}
+                    people=new JSONArray(data.toString());
+                }finally{conn.disconnect();}
+                StringBuilder names=new StringBuilder();
+                for(int i=0;i<people.length();i++){
+                    JSONObject person=people.optJSONObject(i);
+                    String login=person==null?"":person.optString("login","");
+                    if(login.isEmpty()||login.endsWith("[bot]"))continue;
+                    if(names.length()>0)names.append('\n');
+                    names.append('@').append(login);
+                }
+                contributors=names.length()>0?names.toString():"No contributors returned by GitHub.";
+            }catch(Exception e){contributors="Could not load contributors: "+String.valueOf(e.getMessage());}
+
+            String finalUpdate=update,finalContributors=contributors;
+            app.runOnUiThread(()->{
+                if(app.isDestroyed()||app.isFinishing())return;
+                updateResult.accept(finalUpdate);contributorResult.accept(finalContributors);
+            });
+        },"Android About").start();
     }
 
     private void fetch(JSONObject release,String version) throws Exception {

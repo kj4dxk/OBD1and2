@@ -10,7 +10,7 @@ from datetime import datetime,timezone
 from pathlib import Path
 from types import SimpleNamespace
 import tkinter as tk
-from tkinter import ttk,messagebox
+from tkinter import ttk,messagebox,filedialog
 from g2500_aldl.connections import available_ports
 from g2500_aldl.touch_ui import pixels,touch_list
 from g2500_aldl.storage import application_directory
@@ -64,7 +64,7 @@ class OBD2Display:
         style.configure('Treeview',background='#050909',fieldbackground='#050909',foreground=GREEN,rowheight=pixels(root,48),font=('Segoe UI',11))
         style.configure('Treeview.Heading',background='#333333',foreground='white',font=('Segoe UI',11,'bold'))
         self.sidebar=ttk.Frame(root,padding=8);self.sidebar.pack(side='left',fill='y')
-        for name in ('Config','Dashboard','Focused','Gauges','Maps','Log','Database','Specification'):
+        for name in ('Config','Dashboard','Focused','Gauges','Maps','Log','AI Advisor','Database','Specification'):
             ttk.Button(self.sidebar,text=name,command=lambda n=name:self.show(n)).pack(fill='x',pady=3)
         self.content=ttk.Frame(root);self.content.pack(side='left',fill='both',expand=True)
         self.header=ttk.Label(self.content,text=self.status,wraplength=700,font=('Segoe UI',11));self.header.pack(fill='x',padx=10,pady=8)
@@ -72,7 +72,7 @@ class OBD2Display:
         self.host=ttk.Frame(self.content);self.host.pack(fill='both',expand=True)
         self.footer=ttk.Label(self.content,text='',wraplength=700,font=('Segoe UI',10));self.footer.pack(fill='x',padx=8,pady=6)
         self.footer.bind('<Button-1>',lambda e:self.open_log_folder())
-        self.pages={};self.build_config();self.build_table();self.build_gauges();self.build_log()
+        self.pages={};self.build_config();self.build_table();self.build_gauges();self.build_log();self.build_advisor()
         from .archive_ui import DatabasePage
         self.pages['Database']=DatabasePage(self.host,self.database,
             recording_path=lambda:self.session.log.path if self.session and self.session.log.path else self.saved_path)
@@ -145,11 +145,131 @@ class OBD2Display:
 
     def build_log(self):
         frame=ttk.Frame(self.host,padding=20);self.pages['Log']=frame
-        ttk.Label(frame,text='OBD-II JSONL capture (raw replies + decoded parameters)').pack(anchor='w',pady=12)
+        ttk.Label(frame,text='Recordings • OBD-II event logs and Android snapshots').pack(anchor='w',pady=8)
+        self.log_count=ttk.Label(frame,text='');self.log_count.pack(anchor='w',pady=4)
+        area=ttk.Frame(frame);area.pack(fill='both',expand=True,pady=5)
+        self.log_list=ttk.Treeview(area,columns=('kind','modified'),show='tree headings',height=8,selectmode='browse')
+        self.log_list.heading('#0',text='Recording');self.log_list.heading('kind',text='Format');self.log_list.heading('modified',text='Modified')
+        self.log_list.column('#0',width=360);self.log_list.column('kind',width=140);self.log_list.column('modified',width=180)
+        self.log_list.pack(side='left',fill='both',expand=True)
+        scroll=ttk.Scrollbar(area,orient='vertical',command=self.log_list.yview);scroll.pack(side='right',fill='y')
+        self.log_list.configure(yscrollcommand=scroll.set)
+        actions=ttk.Frame(frame);actions.pack(fill='x',pady=6)
+        ttk.Button(actions,text='Refresh list',command=self.refresh_log_list).pack(side='left',padx=4)
+        ttk.Button(actions,text='Open selected',command=self.open_selected_log).pack(side='left',padx=4)
+        ttk.Button(actions,text='Replay selected',command=self.replay_selected_log).pack(side='left',padx=4)
+        ttk.Button(actions,text='Export selected…',command=self.export_selected_log).pack(side='left',padx=4)
+        ttk.Button(actions,text='Open file…',command=self.choose_log).pack(side='left',padx=4)
         self.log_path=tk.StringVar();ttk.Entry(frame,textvariable=self.log_path,font=('Segoe UI',12),state='readonly').pack(fill='x',ipady=12)
-        ttk.Button(frame,text='Open latest log',command=self.open_log).pack(anchor='w',pady=10)
-        ttk.Button(frame,text='Open containing folder',command=self.open_log_folder).pack(anchor='w',pady=10)
-        ttk.Button(frame,text='Copy file path',command=lambda:(self.root.clipboard_clear(),self.root.clipboard_append(self.log_path.get()))).pack(anchor='w',pady=10)
+        ttk.Button(frame,text='Open containing folder',command=self.open_log_folder).pack(anchor='w',pady=5)
+        self.refresh_log_list()
+
+    def refresh_log_list(self):
+        if not hasattr(self,'log_list'):return
+        root=application_directory();paths=list(root.glob('OBD2_*_LOG.jsonl'))+list(root.glob('*_OBD2.jsonl'))
+        paths.sort(key=lambda p:p.stat().st_mtime_ns,reverse=True)
+        for item in self.log_list.get_children():self.log_list.delete(item)
+        for path in paths:
+            kind='Android snapshots' if path.name.endswith('_OBD2.jsonl') else 'Desktop events'
+            modified=datetime.fromtimestamp(path.stat().st_mtime).strftime('%Y-%m-%d %H:%M')
+            self.log_list.insert('','end',iid=str(path),text=path.name,values=(kind,modified))
+        self.log_count.configure(text=f'{len(paths)} recordings available')
+
+    def build_advisor(self):
+        frame=ttk.Frame(self.host,padding=15);self.pages['AI Advisor']=frame
+        ttk.Label(frame,text='AI Advisor • local first',font=('Segoe UI',15,'bold')).pack(anchor='w',pady=5)
+        ttk.Label(frame,text='Offline summary stays on this PC. Copy the prompt for any AI service, or open Google AI Mode. Attach the selected log there if the page does not receive it automatically.',wraplength=650).pack(fill='x',pady=5)
+        self.advisor_path=tk.StringVar(value='Select a recording in Log')
+        ttk.Label(frame,textvariable=self.advisor_path,wraplength=650).pack(anchor='w',pady=5)
+        bar=ttk.Frame(frame);bar.pack(fill='x',pady=5)
+        ttk.Button(bar,text='Analyze selected log',command=self.analyze_selected).pack(side='left',padx=4)
+        ttk.Button(bar,text='Copy prompt',command=self.copy_advisor_prompt).pack(side='left',padx=4)
+        ttk.Button(bar,text='Send me to Google',command=self.open_google_advisor).pack(side='left',padx=4)
+        self.advisor_output=tk.Text(frame,wrap='word',height=18,bg='#101414',fg='#e5f3ea',font=('Segoe UI',11))
+        self.advisor_output.pack(fill='both',expand=True,pady=5);self.advisor_prompt=''
+
+    def analyze_selected(self):
+        path=self.selected_log_path() if hasattr(self,'log_list') else None
+        if path is None and self.saved_path:path=self.saved_path
+        if path is None:
+            messagebox.showinfo('Choose a log','Select a recording on the Log page first.',parent=self.root);return
+        try:
+            from .advisor import analyze
+            report,self.advisor_prompt=analyze(path)
+            self.advisor_path.set(str(path));self.advisor_output.delete('1.0','end');self.advisor_output.insert('1.0',report)
+        except (OSError,ValueError,UnicodeError) as exc:messagebox.showerror('AI Advisor',str(exc),parent=self.root)
+
+    def copy_advisor_prompt(self):
+        if not self.advisor_prompt:self.analyze_selected()
+        if self.advisor_prompt:
+            self.root.clipboard_clear();self.root.clipboard_append(self.advisor_prompt)
+
+    def open_google_advisor(self):
+        if not self.advisor_prompt:self.analyze_selected()
+        if self.advisor_prompt:
+            from .advisor import google_ai
+            google_ai(self.advisor_prompt)
+
+    def selected_log_path(self):
+        selection=self.log_list.selection()
+        return Path(selection[0]) if selection else None
+
+    def choose_log(self):
+        name=filedialog.askopenfilename(parent=self.root,title='Open OBD-II recording',filetypes=[('OBD-II logs','*.jsonl'),('All files','*.*')])
+        if name:self.load_log(Path(name),replay=False)
+
+    def open_selected_log(self):
+        path=self.selected_log_path()
+        if path:self.load_log(path,replay=False)
+
+    def replay_selected_log(self):
+        path=self.selected_log_path()
+        if path:self.load_log(path,replay=True)
+
+    def export_selected_log(self):
+        path=self.selected_log_path()
+        if not path:return
+        target=filedialog.asksaveasfilename(parent=self.root,title='Export recording',initialfile=path.name)
+        if target:
+            try:
+                import shutil
+                shutil.copyfile(path,target)
+            except OSError as exc:messagebox.showerror('Export recording',str(exc),parent=self.root)
+
+    def load_log(self,path,replay=False):
+        try:
+            from .log_reader import read_obd2
+            records=list(read_obd2(path))
+            pids=[r for r in records if r.get('type')=='pid']
+            if not pids:raise ValueError('No decoded OBD-II readings in this recording')
+            if replay:
+                self.replay_records=records;self.replay_index=0;self.replay_last=None
+                self.replay_name=path.name;self.replay_total=len(pids)
+                self.latest.clear();self.history.clear();self.received.clear();self.faults.clear()
+                self.status=f'Replaying · {path.name}';self.replay_tick();return
+            else:
+                for record in pids:self.accept(record,live=False)
+                self.status=f'Opened · {path.name} · {len(pids)} readings'
+            self.saved_path=path;self.log_path.set(str(path));self.show('Focused');self.render()
+        except (OSError,ValueError,UnicodeError) as exc:
+            messagebox.showerror('Open recording',str(exc),parent=self.root)
+
+    def replay_tick(self):
+        records=self.replay_records
+        while self.replay_index<len(records):
+            record=records[self.replay_index];self.replay_index+=1
+            if record.get('type') in ('pid','dtc','error','adapter'):
+                self.accept(record,live=False)
+            stamp=record.get('time')
+            try:
+                from datetime import datetime
+                current=datetime.fromisoformat(stamp.replace('Z','+00:00')).timestamp() if stamp else None
+            except (ValueError,AttributeError):current=None
+            if current is not None and self.replay_last is not None:
+                delay=max(50,min(1000,int((current-self.replay_last)*1000)))
+                self.replay_last=current;self.render();self.root.after(delay,self.replay_tick);return
+            if current is not None:self.replay_last=current
+        self.status=f'Replay complete · {self.replay_name} · {self.replay_total} readings';self.render()
 
     def show(self,name):
         for frame in set(self.pages.values()):frame.pack_forget()
@@ -246,9 +366,9 @@ class OBD2Display:
             integrator=128*(1+stft/100) if stft is not None else None,
             data_standard='obd2',prom_id=int(ecu,16) if ecu!='ECU' else 0)
 
-    def accept(self,record):
+    def accept(self,record,live=True):
         kind=record['type']
-        self.mqtt.submit(record)
+        if live:self.mqtt.submit(record)
         if kind=='pid':
             key=(record['ecu'],record['pid']);self.latest[key]=record
             self.history.setdefault(key,deque(maxlen=8)).appendleft(record)

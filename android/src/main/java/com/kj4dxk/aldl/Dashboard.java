@@ -34,11 +34,16 @@ public final class Dashboard extends Activity {
     private PyObject core;
     private Cluster screen;
     private File logs, exporting;
-    private boolean windowsExport;
+    private boolean windowsExport, aldlBundleExport;
     private boolean ready, active, replaying, obd;
     private AppUpdates updates;
     boolean busyRecording(){return active || pending!=null || replaying;}
     void updateApp(){updates.check();}
+    void refreshAbout(){updates.about(update->screen.aboutUpdate=update,people->screen.aboutContributors=people);}
+    void openContributors(){
+        try{startActivity(new Intent(Intent.ACTION_VIEW,Uri.parse("https://github.com/kj4dxk/OBD1and2/graphs/contributors")));}
+        catch(RuntimeException e){toast("Could not open the GitHub contributors page");}
+    }
     private int baud = 4800;
 
     @Override public void onCreate(Bundle state) {
@@ -310,8 +315,12 @@ public final class Dashboard extends Activity {
 
     void logsMenu() {
         if (!ready) return;
+        String[] available=logs.list((dir,n)->n.endsWith("_LOG.txt") || n.endsWith("_OBD2.jsonl") || n.endsWith("_LOG.jsonl"));
+        if(available==null)available=new String[0];
+        Arrays.sort(available,Collections.reverseOrder());
         String[] actions={"Replay recorded log","Open external log","Export log or bookmarks","1991 road reports","Use WinALDL log at startup"};
-        new AlertDialog.Builder(this).setTitle("Log library").setItems(actions, (d, i) -> {
+        final String[] files=available;
+        new AlertDialog.Builder(this).setTitle("Log library • "+files.length+" recordings").setItems(actions, (d, i) -> {
             if(i==1)startActivityForResult(new Intent(Intent.ACTION_OPEN_DOCUMENT)
                     .addCategory(Intent.CATEGORY_OPENABLE).setType("*/*"),1);
             else if(i==2)exportLog();
@@ -319,10 +328,10 @@ public final class Dashboard extends Activity {
             else if(i==4)startActivityForResult(new Intent(Intent.ACTION_OPEN_DOCUMENT)
                     .addCategory(Intent.CATEGORY_OPENABLE).setType("*/*"),3);
             else {
-                String[] files=logs.list((dir,n)->n.endsWith("_LOG.txt") || n.endsWith("_OBD2.jsonl"));
                 if(files==null||files.length==0){toast("No live logs yet");return;}
-                Arrays.sort(files,Collections.reverseOrder());
-                new AlertDialog.Builder(this).setTitle("Replay recording").setItems(files,
+                String[] labels=new String[files.length];
+                for(int k=0;k<files.length;k++)labels[k]=files[k]+(files[k].endsWith(".txt")?"  •  ALDL":"  •  OBD-II");
+                new AlertDialog.Builder(this).setTitle("Replay • "+files.length+" recordings").setItems(labels,
                     (dialog,k)->replay(null,new File(logs,files[k]))).show();
             }
         }).show();
@@ -331,7 +340,8 @@ public final class Dashboard extends Activity {
     void advisor() {
         if (!ready) return;
         File[] files = logs.listFiles(f -> f.getName().endsWith("_LOG.txt")
-                || f.getName().equals("startup-history.txt"));
+                || f.getName().equals("startup-history.txt") || f.getName().endsWith("_OBD2.jsonl")
+                || f.getName().endsWith("_LOG.jsonl"));
         if (files == null || files.length == 0) {
             new AlertDialog.Builder(this).setTitle("Offline Advisor")
                     .setMessage("Record ALDL data or import a WinALDL file with Logs → Use WinALDL log at startup. Samples are never recorded.")
@@ -339,14 +349,12 @@ public final class Dashboard extends Activity {
             return;
         }
         Arrays.sort(files, Comparator.comparingLong(File::lastModified).reversed());
-        String[] options = new String[files.length + 1];
-        options[0] = "1991 road reports and bookmarks";
+        String[] options = new String[files.length];
         for (int i=0; i<files.length; i++)
-            options[i+1] = (i==0 ? "Analyze latest • " : "Analyze • ") + files[i].getName();
-        new AlertDialog.Builder(this).setTitle("Offline Advisor • choose an ALDL log")
+            options[i] = (i==0 ? "Analyze latest • " : "Analyze • ") + files[i].getName();
+        new AlertDialog.Builder(this).setTitle("Offline Advisor • "+files.length+" logs")
                 .setItems(options, (dialog,i) -> {
-                    if (i==0) roadMenu();
-                    else analyze(files[i-1]);
+                    analyze(files[i]);
                 }).show();
     }
 
@@ -354,13 +362,16 @@ public final class Dashboard extends Activity {
         toast("Analyzing on this device…");
         new Thread(() -> {
             try {
-                JSONObject result = new JSONObject(core.callAttr("advisor", file.getPath()).toString());
+                String method=file.getName().endsWith(".jsonl")?"advisor":"advisor";
+                JSONObject result = new JSONObject((file.getName().endsWith(".jsonl")
+                        ? Python.getInstance().getModule("obd_mobile").callAttr(method,file.getPath())
+                        : core.callAttr(method,file.getPath())).toString());
                 String report = result.getString("report"), prompt = result.getString("prompt");
                 ui.post(() -> {
                     if (isDestroyed() || isFinishing()) return;
                     new AlertDialog.Builder(this).setTitle("Offline Advisor • " + file.getName())
-                            .setMessage(report + "\n\nAsk Google sends only this summary. It may appear in browser history.\n\n" + prompt)
-                            .setPositiveButton("Ask Google", (d,i) -> google(prompt))
+                            .setMessage(report + "\n\nGoogle AI Mode opens with the prompt. Attach the selected log in the AI page if it is not already available. The prompt may appear in browser history.\n\n" + prompt)
+                            .setPositiveButton("Send me to Google", (d,i) -> google(prompt))
                             .setNeutralButton("Copy prompt", (d,i) -> {
                                 getSystemService(ClipboardManager.class).setPrimaryClip(
                                         ClipData.newPlainText("ALDL summary",prompt));
@@ -368,7 +379,7 @@ public final class Dashboard extends Activity {
                             }).setNegativeButton("Close",null).show();
                 });
             } catch (Exception e) {
-                toast("Choose a completed A058 or A179 recording with one PROM.");
+                toast("Could not analyze this recording. Choose a complete ALDL or OBD-II log.");
             }
         },"Offline ALDL Advisor").start();
     }
@@ -434,7 +445,7 @@ public final class Dashboard extends Activity {
     }
 
     private void exportLog() {
-        String[] names = logs.list((d, n) -> n.endsWith("_LOG.txt") || n.endsWith(".marks.jsonl") || n.endsWith("_OBD2.jsonl"));
+        String[] names = logs.list((d, n) -> n.endsWith("_LOG.txt") || n.endsWith(".marks.jsonl") || n.endsWith("_OBD2.jsonl") || n.endsWith("_LOG.jsonl"));
         if (names == null || names.length == 0) {
             Toast.makeText(this, "No live logs yet", Toast.LENGTH_SHORT).show();
             return;
@@ -446,16 +457,26 @@ public final class Dashboard extends Activity {
                 new AlertDialog.Builder(this).setTitle("OBD-II export format")
                         .setItems(new String[]{"Windows OBD1and2", "Original Android snapshots"},
                                 (dialog, format) -> saveAs(format == 0)).show();
+            } else if(names[i].endsWith("_LOG.txt")) {
+                new AlertDialog.Builder(this).setTitle("ALDL export format")
+                        .setItems(new String[]{"Portable ALDL with metadata", "WinALDL text"},
+                                (dialog,format)->saveAs(false,format==0)).show();
             } else saveAs(false);
         }).show();
     }
 
     private void saveAs(boolean windows) {
+        saveAs(windows,false);
+    }
+
+    private void saveAs(boolean windows, boolean bundle) {
         windowsExport = windows;
+        aldlBundleExport = bundle;
         String name = exporting.getName();
         if (windows) name = "OBD2_" + name.replace("_OBD2.jsonl","_LOG.jsonl");
+        if (bundle) name = name.replaceFirst("\\.txt$", ".aldl");
         startActivityForResult(new Intent(Intent.ACTION_CREATE_DOCUMENT).setType(
-                name.endsWith(".jsonl") ? "application/octet-stream" : "text/plain")
+                name.endsWith(".jsonl") || bundle ? "application/octet-stream" : "text/plain")
                 .putExtra(Intent.EXTRA_TITLE, name), 2);
     }
 
@@ -471,15 +492,17 @@ public final class Dashboard extends Activity {
         if (request == 2 && exporting != null) {
             File file = exporting;
             boolean windows = windowsExport;
+            boolean bundle = aldlBundleExport;
             new Thread(() -> {
                 File tmp = null;
                 try {
-                    if (windows) {
+                    if (windows || bundle) {
                         tmp = File.createTempFile("desktop", ".jsonl", getCacheDir());
-                        Python.getInstance().getModule("obd_mobile").callAttr(
+                        if(windows) Python.getInstance().getModule("obd_mobile").callAttr(
                                 "windows_export", file.getPath(), tmp.getPath());
+                        else core.callAttr("export_aldl",file.getPath(),tmp.getPath());
                     }
-                    try (InputStream in = new FileInputStream(windows ? tmp : file);
+                    try (InputStream in = new FileInputStream(windows || bundle ? tmp : file);
                          OutputStream out = getContentResolver().openOutputStream(uri)) {
                         copy(in, out);
                     }
