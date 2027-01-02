@@ -24,7 +24,7 @@ def load_config(path=None):
 
 def save_config(settings,path=None):
     path=Path(path or config_path());path.parent.mkdir(parents=True,exist_ok=True)
-    content='[application]\n'+''.join(f'{key} = {json.dumps(value)}\n' for key,value in settings.items())
+    content='[application]\n'+''.join(f'{key} = {json.dumps(value,ensure_ascii=False)}\n' for key,value in settings.items())
     import tempfile,tomllib
     tomllib.loads(content)
     fd,temporary=tempfile.mkstemp(prefix='.obd-settings-',dir=path.parent)

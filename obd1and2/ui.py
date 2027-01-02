@@ -52,7 +52,8 @@ class OBD2Display:
         if not offline:
             from g2500_aldl.connection_ui import inventory
             threading.Thread(target=inventory,args=(self.adapter_stop,self.adapter_updates),daemon=True,name='OBDLink adapter inventory').start()
-        self.saved_path,self.latest=newest_recording()
+        from .log_destination import destination
+        self.saved_path,self.latest=newest_recording(destination(self.settings))
         for key,record in self.latest.items():self.history[key]=deque([record],maxlen=8)
         root.title(f'OBD1and2 · {self.settings.get("vehicle","OBD-II")} · {__version__}')
         root.configure(bg='#202020')
@@ -70,6 +71,8 @@ class OBD2Display:
         self.header=ttk.Label(self.content,text=self.status,wraplength=700,font=('Segoe UI',11));self.header.pack(fill='x',padx=10,pady=8)
         self.header.bind('<Configure>',lambda e:self.header.configure(wraplength=max(100,e.width)))
         self.host=ttk.Frame(self.content);self.host.pack(fill='both',expand=True)
+        from .replay import ReplayControls
+        self.replay_controls=ReplayControls(root,self.content,self.host)
         self.footer=ttk.Label(self.content,text='',wraplength=700,font=('Segoe UI',10));self.footer.pack(fill='x',padx=8,pady=6)
         self.footer.bind('<Button-1>',lambda e:self.open_log_folder())
         self.pages={};self.build_config();self.build_table();self.build_gauges();self.build_log();self.build_advisor()
@@ -108,6 +111,8 @@ class OBD2Display:
         frame=ttk.Frame(self.host,padding=15);self.pages['Config']=frame
         from .configuration_ui import system_selector
         system_selector(frame,'obd2',lambda mode:self.on_mode(mode) if self.on_mode else None).pack(fill='x')
+        from .log_destination import destination_control
+        destination_control(frame,lambda:self.on_mode('obd2',True) if self.on_mode else None).pack(fill='x',pady=4)
         ttk.Label(frame,text='Generic OBD-II / OBDLink',font=('Segoe UI',15,'bold')).pack(anchor='w',pady=8)
         ttk.Label(frame,text='Direct USB / D2XX is preferred for FT232R OBDLink: no COM port is required. Windows COM is an alternative row. The list refreshes without opening adapters. UART baud is separate from vehicle bus speed.',
                   wraplength=650).pack(fill='x',pady=8)
@@ -166,11 +171,12 @@ class OBD2Display:
 
     def refresh_log_list(self):
         if not hasattr(self,'log_list'):return
-        root=application_directory();paths=list(root.glob('OBD2_*_LOG.jsonl'))+list(root.glob('*_OBD2.jsonl'))
-        paths.sort(key=lambda p:p.stat().st_mtime_ns,reverse=True)
+        from .log_destination import destination,recordings,protocol
+        paths=recordings(destination(self.settings))
         for item in self.log_list.get_children():self.log_list.delete(item)
         for path in paths:
-            kind='Android snapshots' if path.name.endswith('_OBD2.jsonl') else 'Desktop events'
+            kind=('ALDL' if protocol(path)=='obd1' else
+                  'Android snapshots' if path.name.endswith('_OBD2.jsonl') else 'Desktop events')
             modified=datetime.fromtimestamp(path.stat().st_mtime).strftime('%Y-%m-%d %H:%M')
             self.log_list.insert('','end',iid=str(path),text=path.name,values=(kind,modified))
         self.log_count.configure(text=f'{len(paths)} recordings available')
@@ -193,10 +199,16 @@ class OBD2Display:
         if path is None and self.saved_path:path=self.saved_path
         if path is None:
             messagebox.showinfo('Choose a log','Select a recording on the Log page first.',parent=self.root);return
+        if path.suffix.lower() in ('.txt','.aldl') and hasattr(self.root,'open_recording'):
+            self.root.open_recording(path,advisor=True);return
+        self.analyze_path(path)
+
+    def analyze_path(self,path):
         try:
             from .advisor import analyze
             report,self.advisor_prompt=analyze(path)
             self.advisor_path.set(str(path));self.advisor_output.delete('1.0','end');self.advisor_output.insert('1.0',report)
+            self.show('AI Advisor')
         except (OSError,ValueError,UnicodeError) as exc:messagebox.showerror('AI Advisor',str(exc),parent=self.root)
 
     def copy_advisor_prompt(self):
@@ -232,44 +244,56 @@ class OBD2Display:
         target=filedialog.asksaveasfilename(parent=self.root,title='Export recording',initialfile=path.name)
         if target:
             try:
-                import shutil
-                shutil.copyfile(path,target)
+                from .log_destination import export_recording
+                export_recording(path,target)
             except OSError as exc:messagebox.showerror('Export recording',str(exc),parent=self.root)
 
     def load_log(self,path,replay=False):
+        if path.suffix.lower() in ('.txt','.aldl') and hasattr(self.root,'open_recording'):
+            self.root.open_recording(path,replay);return
         try:
             from .log_reader import read_obd2
             records=list(read_obd2(path))
             pids=[r for r in records if r.get('type')=='pid']
             if not pids:raise ValueError('No decoded OBD-II readings in this recording')
             if replay:
-                self.replay_records=records;self.replay_index=0;self.replay_last=None
-                self.replay_name=path.name;self.replay_total=len(pids)
-                self.latest.clear();self.history.clear();self.received.clear();self.faults.clear()
-                self.status=f'Replaying · {path.name}';self.replay_tick();return
+                if self.worker and self.worker.is_alive():
+                    messagebox.showinfo('Replay','Stop the live connection before replaying a log.',parent=self.root)
+                    return
+                self.saved_path=path;self.log_path.set(str(path));self.show('Focused')
+                def frames():
+                    from datetime import datetime
+                    first_group[0]=True
+                    last=None;group=[];group_time=None
+                    for record in records:
+                        if record.get('type') not in ('pid','dtc','error','adapter'):continue
+                        try:
+                            stamp=record.get('time')
+                            current=datetime.fromisoformat(stamp.replace('Z','+00:00')).timestamp() if stamp else None
+                        except (ValueError,AttributeError):current=None
+                        if group and current!=group_time:
+                            yield (0 if last is None or group_time is None else max(50,min(1000,int((group_time-last)*1000)))),group
+                            if group_time is not None:last=group_time
+                            group=[]
+                        group_time=current;group.append(record)
+                    if group:
+                        yield (0 if last is None or group_time is None else max(50,min(1000,int((group_time-last)*1000)))),group
+                def display(group):
+                    if first_group[0]:
+                        self.latest.clear();self.history.clear();self.received.clear();self.faults.clear()
+                        first_group[0]=False
+                    for record in group:self.accept(record,live=False)
+                    self.status=f'Replaying · {path.name}';self.render()
+                first_group=[True]
+                self.replay_controls.start(frames,display)
+                return
             else:
+                self.replay_controls.close()
                 for record in pids:self.accept(record,live=False)
                 self.status=f'Opened · {path.name} · {len(pids)} readings'
             self.saved_path=path;self.log_path.set(str(path));self.show('Focused');self.render()
         except (OSError,ValueError,UnicodeError) as exc:
             messagebox.showerror('Open recording',str(exc),parent=self.root)
-
-    def replay_tick(self):
-        records=self.replay_records
-        while self.replay_index<len(records):
-            record=records[self.replay_index];self.replay_index+=1
-            if record.get('type') in ('pid','dtc','error','adapter'):
-                self.accept(record,live=False)
-            stamp=record.get('time')
-            try:
-                from datetime import datetime
-                current=datetime.fromisoformat(stamp.replace('Z','+00:00')).timestamp() if stamp else None
-            except (ValueError,AttributeError):current=None
-            if current is not None and self.replay_last is not None:
-                delay=max(50,min(1000,int((current-self.replay_last)*1000)))
-                self.replay_last=current;self.render();self.root.after(delay,self.replay_tick);return
-            if current is not None:self.replay_last=current
-        self.status=f'Replay complete · {self.replay_name} · {self.replay_total} readings';self.render()
 
     def show(self,name):
         for frame in set(self.pages.values()):frame.pack_forget()
@@ -324,6 +348,7 @@ class OBD2Display:
         chosen=self.routes.get(self.port_table.selection()[0])
         if chosen is None:return
         settings=dict(mode='obd2',unified_config=1,vehicle=self.vehicle.get().strip() or 'OBD-II vehicle',baudrate=self.baud.get(),**chosen)
+        if 'log_directory' in self.settings:settings['log_directory']=self.settings['log_directory']
         try:save_config(settings)
         except (OSError,ValueError) as exc:messagebox.showerror('Save configuration',str(exc),parent=self.root);return
         if settings['vehicle']!=self.settings.get('vehicle') and self.on_mode:
@@ -336,8 +361,10 @@ class OBD2Display:
         restart()
 
     def start(self):
+        self.replay_controls.close()
         self.stop=threading.Event();self.last_live=None;self.received.clear()
-        self.session=OBD2Session(self.settings,self.stop,self.events)
+        from .log_destination import destination
+        self.session=OBD2Session(self.settings,self.stop,self.events,log_directory=destination(self.settings))
         self.worker=threading.Thread(target=self.session.run,daemon=True,name='OBDLink owner');self.worker.start()
 
     def set_ecu(self,ecu):self.ecu=ecu;self.render()
@@ -435,13 +462,16 @@ class OBD2Display:
     def open_log(self):
         if self.log_path.get():os.startfile(self.log_path.get())
 
-    def open_log_folder(self):os.startfile(str(Path(self.log_path.get()).parent if self.log_path.get() else application_directory()))
+    def open_log_folder(self):
+        from .log_destination import destination
+        os.startfile(str(destination()))
 
     def obd1(self):
         if self.on_mode:self.close(mode='obd1')
 
     def close(self,mode=None):
         if self.closing:return
+        self.replay_controls.close()
         self.closing=True;self.stop.set();self.adapter_stop.set();self.maps.request_close();self.mqtt.close()
         for timer in (self.timer,self.port_timer):
             if timer is not None:self.root.after_cancel(timer)

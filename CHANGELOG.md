@@ -2,7 +2,14 @@
 
 ## Unreleased
 
-- No changes recorded yet.
+- Add Play, Pause and Stop to Android and Windows log replay for ALDL and OBD-II. Pause preserves the playback position and Stop allows playback to restart from the beginning.
+- Add a saved log destination to Windows and Android configuration. Recording, library, replay and export use the selected folder across both diagnostic protocols.
+- Use Android's persistent folder permission and sync a private working copy to the selected folder. Keep existing recordings in their original locations when changing folders.
+- Add selected-recording analysis and cross-protocol library actions on Windows.
+
+## Android 0.5.10
+
+- Build the Android revision with the saved log destination picker.
 
 ## Android 0.5.9
 

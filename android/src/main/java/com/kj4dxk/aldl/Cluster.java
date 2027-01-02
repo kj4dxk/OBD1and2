@@ -323,7 +323,8 @@ final class Cluster extends View {
         super.onDraw(c);
         c.drawColor(BG);
         boolean showMenu=page!=0||menuExpanded;
-        float layoutWidth=showMenu?1000+RAIL:1000, layoutHeight=showMenu?HEIGHT:GAUGE_HEIGHT;
+        float layoutWidth=showMenu?1000+RAIL:1000,
+                layoutHeight=showMenu?HEIGHT:activity.replayAvailable?650:GAUGE_HEIGHT;
         scale=Math.min(getWidth()/layoutWidth,getHeight()/layoutHeight);
         left=(getWidth()-layoutWidth*scale)/2; top=(getHeight()-layoutHeight*scale)/2;
         c.save(); c.translate(left,top); c.scale(scale,scale);
@@ -427,9 +428,10 @@ final class Cluster extends View {
             detail(c,6,source.equals("LIVE")?"Log":"Last log",values.optString("log","No active recording"));
             detail(c,7,"Frame (hex)",values.optString("raw","—"));
             detail(c,8,"Protocol",isObd()?"OBD-II / read-only queries":"GM ALDL   /   160 baud   /   receive only");
-            button(c,16,577,337,"USB source · Auto",false);
-            button(c,363,577,238,"Specification",false);
-            button(c,611,577,373,"Update from GitHub",true);
+            button(c,16,538,968,"Log destination · Choose folder",false);
+            button(c,16,609,337,"USB source · Auto",false);
+            button(c,363,609,238,"Specification",false);
+            button(c,611,609,373,"Update from GitHub",true);
         }else if(page==10){
             detail(c,0,"Version",appVersion);
             detail(c,1,"Built by","@kj4dxk");
@@ -453,6 +455,11 @@ final class Cluster extends View {
             text(c,!values.has("codes")?"Waiting for ALDL data":isObd()&&count==0&&array("unread").length()>0?"DTC services unavailable - see details":count>0?"DTC   "+array("codes").optString(0)+(count>1?"   +"+(count-1):""):"No codes reported in this frame",34,641,24,count>0?AMBER:GRAY,775,false);
             text(c,"View DTCs",899,641,21,BLUE,145,true);
         }
+        if(page==0 && activity.replayAvailable){
+            button(c,16,584,312,"Play",activity.replayState.equals("playing"));
+            button(c,344,584,312,"Pause",activity.replayState.equals("paused"));
+            button(c,672,584,312,"Stop",false);
+        }
         c.restore();
         postInvalidateDelayed(500);
     }
@@ -472,9 +479,12 @@ final class Cluster extends View {
         float viewportX=(event.getX()-left)/scale;
         float x=viewportX-(showMenu?RAIL:0),y=(event.getY()-top)/scale;
         if(event.getAction()==MotionEvent.ACTION_DOWN)startY=y;
-        if(event.getAction()!=MotionEvent.ACTION_UP || y<0||y>=(showMenu?HEIGHT:GAUGE_HEIGHT)||
+        if(event.getAction()!=MotionEvent.ACTION_UP || y<0||y>=(showMenu?HEIGHT:activity.replayAvailable?650:GAUGE_HEIGHT)||
                 (showMenu?(x< -RAIL||x>=1000):(x<0||x>=1000)))return true;
         if(x<0)select((int)y/MENU_STEP);
+        else if(page==0&&activity.replayAvailable&&y>=584&&y<644){
+            if(x<336)activity.playReplay();else if(x<664)activity.pauseReplay();else activity.stopReplay();
+        }
         else if(!showMenu&&page==0&&viewportX<72&&y<76)menuExpanded=true;
         else if(page==0&&y<=70&&x>=648&&x<805)select(3);
         else if(y<=76&&x>=805)activity.choose();
@@ -488,7 +498,8 @@ final class Cluster extends View {
             if(y>=526&&y<586)advisorPage=Math.max(0,Math.min(limit,advisorPage+(x>500?1:-1)));
             else if(y>=609){if(x<330)activity.logsMenu();else if(x<650)activity.copyAdvisor();else activity.googleAdvisor();}
         }
-        else if(page==9&&y>=570){if(x<358)activity.choose();else if(x<606)activity.spec();else activity.updateApp();}
+        else if(page==9&&y>=538){if(y<604)activity.chooseLogDestination();
+            else if(x<358)activity.choose();else if(x<606)activity.spec();else activity.updateApp();}
         else if(page==10&&y>=600){if(x<490)activity.updateApp();else activity.openContributors();}
         else if(page==1&&y>=590)select(3);
         else if(!isObd()&&page==5&&y>=80&&y<=145)metric=Math.min(3,(int)x/244);
