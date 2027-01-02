@@ -340,7 +340,7 @@ class VanDisplay:
         self.settings = settings or AppConfig.load()
         from g2500_aldl.gauge_history import GaugeHistory
         from g2500_aldl.c1500_logging import log_directory as family_log_directory
-        extras=(family_log_directory(self.settings,log_directory),) if self.features_enabled else ()
+        extras=(family_log_directory(self.settings,log_directory),) if self.features_enabled and log_directory is None else ()
         self.gauge_history=GaugeHistory(log_directory or application_directory(),self.settings.decoder,extra_directories=extras)
         from g2500_aldl.maps import ObservedMaps
         self.maps=ObservedMaps(log_directory or application_directory(),self.settings.decoder.data_standard)
@@ -419,7 +419,7 @@ class VanDisplay:
         self.previous_log_errors=[]
         from g2500_aldl.c1500_logging import make_logger
         self.reset_disturbance()
-        self.logger=make_logger(self.settings,directory=log_directory)
+        self.logger=make_logger(self.settings,directory=log_directory,flat=log_directory is not None)
         self.start_mqtt()
         def restore_history(directory,decoder,messages):
             try:
@@ -465,7 +465,7 @@ class VanDisplay:
             self.gauge_history.request_close()
             from g2500_aldl.gauge_history import GaugeHistory
             from g2500_aldl.c1500_logging import log_directory as family_log_directory
-            extras=(family_log_directory(self.settings,self.log_directory),) if self.features_enabled else ()
+            extras=(family_log_directory(self.settings,self.log_directory),) if self.features_enabled and self.log_directory is None else ()
             self.gauge_history=GaugeHistory(self.log_directory or application_directory(),self.settings.decoder,extra_directories=extras)
             self.root.title(self.settings.title+' - '+self.settings.connection_label+' - '+__version__)
             self.history.clear();self.recorded_history=None
@@ -474,7 +474,7 @@ class VanDisplay:
             self.latest_snapshot=None
             from g2500_aldl.c1500_logging import make_logger
             self.reset_disturbance()
-            self.logger=make_logger(self.settings,directory=self.log_directory,started=change['received'])
+            self.logger=make_logger(self.settings,directory=self.log_directory,started=change['received'],flat=self.log_directory is not None)
             self.refresh_feature_scope()
             self.start_mqtt()
             change.update(logger=self.logger,mqtt=self.mqtt)
@@ -1143,7 +1143,7 @@ class VanDisplay:
             self.aldl_log_paths=[]
             self.log_buttons=[]
             for label,action in [('Replay selected',self.replay_selected_log),('Open external log…',self.choose_replay_log),
-                                 ('Export selected…',self.export_selected_log),('Open most recent log',self.open_latest_log),
+                                 ('Export selected…',self.export_selected_log),('AI Advisor · selected',self.analyze_selected_log),('Open most recent log',self.open_latest_log),
                                  ('Open Explorer location',self.open_latest_log_folder),('Copy file path',self.copy_latest_log_path)]:
                 area=tk.Frame(frame,bg='#202020',height=self.touch_target)
                 area.pack(fill='x',pady=6);area.pack_propagate(False)
@@ -1179,7 +1179,8 @@ class VanDisplay:
         self.log_info.configure(text=status)
         for button in self.log_buttons:button.configure(state='normal' if self.log_path or button is getattr(self,'log_external_button',None) else 'disabled')
         if hasattr(self,'aldl_list'):
-            paths=sorted(self.logger.directory.glob('*_LOG.txt'),key=lambda p:p.name,reverse=True)
+            from obd1and2.log_destination import recordings
+            paths=recordings(self.log_directory or self.logger.directory)
             if paths!=self.aldl_log_paths:
                 selected=self.selected_aldl_log()
                 self.aldl_list.delete(0,'end');self.aldl_log_paths=paths
@@ -1200,27 +1201,43 @@ class VanDisplay:
 
     def replay_selected_log(self):
         path=self.selected_aldl_log()
-        if path:self.replay_aldl_log(path)
+        if path:
+            if path.suffix.lower()=='.jsonl' and hasattr(self.root,'open_recording'):
+                self.root.open_recording(path)
+            else:self.replay_aldl_log(path)
+
+    def analyze_selected_log(self):
+        path=self.selected_aldl_log()
+        if not path:return
+        if path.suffix.lower()=='.jsonl' and hasattr(self.root,'open_recording'):
+            self.root.open_recording(path,advisor=True);return
+        self.analyze_path(path)
+
+    def analyze_path(self,path):
+        from g2500_aldl.log_advisor_view import LogAdvisorPage
+        name='Selected AI Advisor'
+        if name in self.pages:self.pages[name].destroy()
+        page=LogAdvisorPage(self.view_host,self.settings,self.logger)
+        self.pages[name]=page
+        self.show_page(name);page.load(path)
 
     def export_selected_log(self):
         from tkinter import filedialog
         import shutil
         path=self.selected_aldl_log()
         if not path:return
-        target=filedialog.asksaveasfilename(parent=self.root,title='Export ALDL log',initialfile=path.stem+'.aldl',
-            defaultextension='.aldl',filetypes=[('Portable ALDL','*.aldl'),('WinALDL text','*.txt')])
+        obd=path.suffix.lower()=='.jsonl'
+        target=filedialog.asksaveasfilename(parent=self.root,title='Export recording',
+            initialfile=path.name if obd else path.stem+'.aldl',
+            defaultextension='.jsonl' if obd else '.aldl',
+            filetypes=[('OBD-II recording','*.jsonl')] if obd else [('Portable ALDL','*.aldl'),('WinALDL text','*.txt')])
         if target:
             try:
-                if Path(target).suffix.lower()=='.aldl':
-                    from g2500_aldl.log_bundle import export_bundle
-                    export_bundle(path,target)
-                else:
-                    shutil.copyfile(path,target)
-                    for suffix in ('.meta.toml','.marks.jsonl'):
-                        if path.with_suffix(suffix).is_file():shutil.copyfile(path.with_suffix(suffix),Path(target).with_suffix(suffix))
+                from obd1and2.log_destination import export_recording
+                export_recording(path,target)
             except (OSError,ValueError) as exc:messagebox.showerror('Export log',str(exc),parent=self.root)
 
-    def replay_aldl_log(self,path):
+    def replay_aldl_log(self,path,replay=True):
         if self.link_connected:
             messagebox.showinfo('Replay log','Disconnect the live adapter before replaying a log.',parent=self.root);return
         try:
@@ -1242,6 +1259,11 @@ class VanDisplay:
         from datetime import datetime
         try:started=datetime.strptime(path.name,'%Y%m%d_%H%M%S_LOG.txt')
         except ValueError:started=datetime.fromtimestamp(path.stat().st_mtime)
+        if not replay:
+            from g2500_aldl.history import RecordedHistory
+            self.restore_recorded(RecordedHistory(path,tuple(rows[-60:]),started))
+            self.status=f'OPENED  |  {path.name}  |  {len(rows)} frames'
+            self.show_focused();self.paint();return
         self.last_frame=None;self.log_replay_active=True
         self.log_replay_generation=getattr(self,'log_replay_generation',0)+1
         generation=self.log_replay_generation

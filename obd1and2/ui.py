@@ -52,7 +52,8 @@ class OBD2Display:
         if not offline:
             from g2500_aldl.connection_ui import inventory
             threading.Thread(target=inventory,args=(self.adapter_stop,self.adapter_updates),daemon=True,name='OBDLink adapter inventory').start()
-        self.saved_path,self.latest=newest_recording()
+        from .log_destination import destination
+        self.saved_path,self.latest=newest_recording(destination(self.settings))
         for key,record in self.latest.items():self.history[key]=deque([record],maxlen=8)
         root.title(f'OBD1and2 · {self.settings.get("vehicle","OBD-II")} · {__version__}')
         root.configure(bg='#202020')
@@ -108,6 +109,8 @@ class OBD2Display:
         frame=ttk.Frame(self.host,padding=15);self.pages['Config']=frame
         from .configuration_ui import system_selector
         system_selector(frame,'obd2',lambda mode:self.on_mode(mode) if self.on_mode else None).pack(fill='x')
+        from .log_destination import destination_control
+        destination_control(frame,lambda:self.on_mode('obd2',True) if self.on_mode else None).pack(fill='x',pady=4)
         ttk.Label(frame,text='Generic OBD-II / OBDLink',font=('Segoe UI',15,'bold')).pack(anchor='w',pady=8)
         ttk.Label(frame,text='Direct USB / D2XX is preferred for FT232R OBDLink: no COM port is required. Windows COM is an alternative row. The list refreshes without opening adapters. UART baud is separate from vehicle bus speed.',
                   wraplength=650).pack(fill='x',pady=8)
@@ -166,11 +169,12 @@ class OBD2Display:
 
     def refresh_log_list(self):
         if not hasattr(self,'log_list'):return
-        root=application_directory();paths=list(root.glob('OBD2_*_LOG.jsonl'))+list(root.glob('*_OBD2.jsonl'))
-        paths.sort(key=lambda p:p.stat().st_mtime_ns,reverse=True)
+        from .log_destination import destination,recordings,protocol
+        paths=recordings(destination(self.settings))
         for item in self.log_list.get_children():self.log_list.delete(item)
         for path in paths:
-            kind='Android snapshots' if path.name.endswith('_OBD2.jsonl') else 'Desktop events'
+            kind=('ALDL' if protocol(path)=='obd1' else
+                  'Android snapshots' if path.name.endswith('_OBD2.jsonl') else 'Desktop events')
             modified=datetime.fromtimestamp(path.stat().st_mtime).strftime('%Y-%m-%d %H:%M')
             self.log_list.insert('','end',iid=str(path),text=path.name,values=(kind,modified))
         self.log_count.configure(text=f'{len(paths)} recordings available')
@@ -193,10 +197,16 @@ class OBD2Display:
         if path is None and self.saved_path:path=self.saved_path
         if path is None:
             messagebox.showinfo('Choose a log','Select a recording on the Log page first.',parent=self.root);return
+        if path.suffix.lower() in ('.txt','.aldl') and hasattr(self.root,'open_recording'):
+            self.root.open_recording(path,advisor=True);return
+        self.analyze_path(path)
+
+    def analyze_path(self,path):
         try:
             from .advisor import analyze
             report,self.advisor_prompt=analyze(path)
             self.advisor_path.set(str(path));self.advisor_output.delete('1.0','end');self.advisor_output.insert('1.0',report)
+            self.show('AI Advisor')
         except (OSError,ValueError,UnicodeError) as exc:messagebox.showerror('AI Advisor',str(exc),parent=self.root)
 
     def copy_advisor_prompt(self):
@@ -232,11 +242,13 @@ class OBD2Display:
         target=filedialog.asksaveasfilename(parent=self.root,title='Export recording',initialfile=path.name)
         if target:
             try:
-                import shutil
-                shutil.copyfile(path,target)
+                from .log_destination import export_recording
+                export_recording(path,target)
             except OSError as exc:messagebox.showerror('Export recording',str(exc),parent=self.root)
 
     def load_log(self,path,replay=False):
+        if path.suffix.lower() in ('.txt','.aldl') and hasattr(self.root,'open_recording'):
+            self.root.open_recording(path,replay);return
         try:
             from .log_reader import read_obd2
             records=list(read_obd2(path))
@@ -324,6 +336,7 @@ class OBD2Display:
         chosen=self.routes.get(self.port_table.selection()[0])
         if chosen is None:return
         settings=dict(mode='obd2',unified_config=1,vehicle=self.vehicle.get().strip() or 'OBD-II vehicle',baudrate=self.baud.get(),**chosen)
+        if 'log_directory' in self.settings:settings['log_directory']=self.settings['log_directory']
         try:save_config(settings)
         except (OSError,ValueError) as exc:messagebox.showerror('Save configuration',str(exc),parent=self.root);return
         if settings['vehicle']!=self.settings.get('vehicle') and self.on_mode:
@@ -337,7 +350,8 @@ class OBD2Display:
 
     def start(self):
         self.stop=threading.Event();self.last_live=None;self.received.clear()
-        self.session=OBD2Session(self.settings,self.stop,self.events)
+        from .log_destination import destination
+        self.session=OBD2Session(self.settings,self.stop,self.events,log_directory=destination(self.settings))
         self.worker=threading.Thread(target=self.session.run,daemon=True,name='OBDLink owner');self.worker.start()
 
     def set_ecu(self,ecu):self.ecu=ecu;self.render()
@@ -435,7 +449,9 @@ class OBD2Display:
     def open_log(self):
         if self.log_path.get():os.startfile(self.log_path.get())
 
-    def open_log_folder(self):os.startfile(str(Path(self.log_path.get()).parent if self.log_path.get() else application_directory()))
+    def open_log_folder(self):
+        from .log_destination import destination
+        os.startfile(str(destination()))
 
     def obd1(self):
         if self.on_mode:self.close(mode='obd1')

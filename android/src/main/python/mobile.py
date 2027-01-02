@@ -150,6 +150,11 @@ def idle_outliers(samples):
 
 def advisor(path):
     """Analyze a private ALDL log. Only decoded, allowlisted fields enter the query."""
+    import zipfile, tempfile
+    if zipfile.is_zipfile(path):
+        from g2500_aldl.log_bundle import unpack_bundle
+        with tempfile.TemporaryDirectory() as folder:
+            return advisor(str(unpack_bundle(path, folder)))
     from collections import deque
     from types import SimpleNamespace
     from g2500_aldl.c1500_advisor import analyze_log_locally

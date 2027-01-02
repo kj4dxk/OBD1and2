@@ -18,6 +18,7 @@ import org.json.*;
 public final class Dashboard extends Activity {
     private static final String PERMISSION = "com.kj4dxk.aldl.USB";
     private final ExecutorService worker = Executors.newSingleThreadExecutor();
+    private final ScheduledExecutorService storageWorker = Executors.newSingleThreadScheduledExecutor();
     private final Handler ui = new Handler(Looper.getMainLooper());
     private volatile int generation;
     private UsbManager manager;
@@ -34,8 +35,10 @@ public final class Dashboard extends Activity {
     private PyObject core;
     private Cluster screen;
     private File logs, exporting;
+    private volatile LogStore logStore;
     private boolean windowsExport, aldlBundleExport;
-    private boolean ready, active, replaying, obd;
+    private boolean ready, replaying, obd;
+    private volatile boolean active;
     private AppUpdates updates;
     boolean busyRecording(){return active || pending!=null || replaying;}
     void updateApp(){updates.check();}
@@ -57,10 +60,16 @@ public final class Dashboard extends Activity {
         filter.addAction(UsbManager.ACTION_USB_DEVICE_DETACHED);
         if (Build.VERSION.SDK_INT >= 33) registerReceiver(permission, filter, RECEIVER_NOT_EXPORTED);
         else registerReceiver(permission, filter);
-        logs = new File(getFilesDir(), "logs");
-        logs.mkdirs();
+        try {
+            logStore = new LogStore(this,getSharedPreferences("log-location",MODE_PRIVATE).getString("tree",""));
+            logs = logStore.folder;
+        } catch (IOException e) {
+            screen.status="Cannot prepare log destination: "+e.getMessage();
+        }
         worker.execute(() -> {
             try {
+                if (logStore==null) throw new IOException("Choose a log destination in Config");
+                logStore.sync();
                 if (!Python.isStarted()) Python.start(new AndroidPlatform(getApplicationContext()));
                 core = Python.getInstance().getModule("mobile");
                 String saved = core.callAttr("startup", logs.getAbsolutePath()).toString();
@@ -70,13 +79,17 @@ public final class Dashboard extends Activity {
                     screen.status = example ? "G2500 example / waiting for input" : "Restored history / waiting for input";
                     show(saved, example ? "SAMPLE" : "SAVED");
                 });
-            } catch (RuntimeException | JSONException e) {
+            } catch (RuntimeException | JSONException | IOException e) {
                 ui.post(() -> {
-                    ready = core != null;
-                    screen.status = ready ? "Could not restore last log" : "Decoder unavailable";
+                    ready = false;
+                    screen.status = "Could not open log destination: "+e.getMessage();
+                    screen.invalidate();
                 });
             }
         });
+        storageWorker.scheduleWithFixedDelay(()->{
+            if(active) syncLogs(false);
+        },15,15,TimeUnit.SECONDS);
     }
 
     @Override public void onWindowFocusChanged(boolean focus) {
@@ -116,8 +129,57 @@ public final class Dashboard extends Activity {
         disconnect("Closed");
         unregisterReceiver(permission);
         worker.shutdown();
+        storageWorker.shutdown();
         ui.removeCallbacksAndMessages(null);
         super.onDestroy();
+    }
+
+    private boolean syncLogs(boolean importFiles) {
+        LogStore store=logStore;
+        if(store==null)return false;
+        try { store.sync(importFiles); return true; }
+        catch(IOException | RuntimeException e) {
+            ui.post(()->{screen.status="Log folder sync failed: "+e.getMessage();screen.invalidate();});
+            return false;
+        }
+    }
+
+    void chooseLogDestination() {
+        if(busyRecording()) { toast("Disconnect or finish replay before changing the log folder"); return; }
+        String current=getSharedPreferences("log-location",MODE_PRIVATE).getString("tree","");
+        new AlertDialog.Builder(this).setTitle("Log destination")
+            .setMessage((current.isEmpty()?"App private storage":Uri.parse(current).getLastPathSegment())+
+                "\nLogs remain in their original folder when you change destinations.")
+            .setItems(new String[]{"Choose a folder","Use app private storage"},(d,i)->{
+                if(i==0) {
+                    Intent pick=new Intent(Intent.ACTION_OPEN_DOCUMENT_TREE)
+                        .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_GRANT_WRITE_URI_PERMISSION |
+                                  Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION | Intent.FLAG_GRANT_PREFIX_URI_PERMISSION);
+                    startActivityForResult(pick,42);
+                } else setLogDestination("");
+            }).setNegativeButton("Cancel",null).show();
+    }
+
+    private void setLogDestination(String tree) {
+        if(busyRecording()) { toast("Disconnect before changing the log folder"); return; }
+        ready=false;
+        worker.execute(()->{
+            try {
+                if(logStore!=null) {
+                    try { logStore.sync(); }
+                    catch(IOException e) { toast("Previous log working copies were kept: "+e.getMessage()); }
+                }
+                LogStore next=new LogStore(this,tree);
+                next.sync();
+                getSharedPreferences("log-location",MODE_PRIVATE).edit().putString("tree",tree).commit();
+                logStore=next;logs=next.folder;
+                if(!Python.isStarted())Python.start(new AndroidPlatform(getApplicationContext()));
+                core=Python.getInstance().getModule("mobile");
+                ui.post(()->{ready=true;screen.status="Log destination saved";screen.invalidate();toast("Log destination saved");});
+            } catch(Exception e) {
+                ui.post(()->{ready=core!=null;screen.status="Could not change log folder: "+e.getMessage();screen.invalidate();});
+            }
+        });
     }
 
     private final BroadcastReceiver permission = new BroadcastReceiver() {
@@ -285,6 +347,7 @@ public final class Dashboard extends Activity {
             } finally {
                 try { port.close(); } catch (Exception ignored) {}
                 if (connection != null) connection.close();
+                syncLogs(false);
             }
         });
     }
@@ -306,7 +369,7 @@ public final class Dashboard extends Activity {
                 ?screen.logNames[screen.logSelection]:"";
         File[] files=logs.listFiles(f->f.isFile() && (f.getName().endsWith("_LOG.txt")
                 || f.getName().equals("startup-history.txt") || f.getName().endsWith("_OBD2.jsonl")
-                || f.getName().endsWith("_LOG.jsonl")));
+                || f.getName().endsWith("_LOG.jsonl") || f.getName().endsWith(".aldl")));
         if(files==null)files=new File[0];
         Arrays.sort(files,Comparator.comparingLong(File::lastModified).reversed());
         screen.logNames=new String[files.length];screen.logSelection=files.length==0?-1:0;
@@ -319,6 +382,11 @@ public final class Dashboard extends Activity {
     void logsMenu(){
         if(!ready)return;
         refreshLibrary();screen.page=7;screen.resetPaging();screen.invalidate();
+        storageWorker.execute(()->{
+            if(syncLogs(!active))ui.post(()->{
+                if(screen.page==7){refreshLibrary();screen.invalidate();}
+            });
+        });
     }
     private File selectedLog(){
         int i=screen.logSelection;
@@ -476,7 +544,7 @@ public final class Dashboard extends Activity {
         if (windows) name = "OBD2_" + name.replace("_OBD2.jsonl","_LOG.jsonl");
         if (bundle) name = name.replaceFirst("\\.txt$", ".aldl");
         startActivityForResult(new Intent(Intent.ACTION_CREATE_DOCUMENT).setType(
-                name.endsWith(".jsonl") || bundle ? "application/octet-stream" : "text/plain")
+                name.endsWith(".jsonl") || name.endsWith(".aldl") || bundle ? "application/octet-stream" : "text/plain")
                 .putExtra(Intent.EXTRA_TITLE, name), 2);
     }
 
@@ -489,6 +557,16 @@ public final class Dashboard extends Activity {
         }
         if (code != RESULT_OK || result == null || result.getData() == null) return;
         Uri uri = result.getData();
+        if(request==42){
+            try {
+                int flags=result.getFlags() & (Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_GRANT_WRITE_URI_PERMISSION);
+                if(flags!=(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_GRANT_WRITE_URI_PERMISSION))
+                    throw new SecurityException("Folder needs read and write access");
+                getContentResolver().takePersistableUriPermission(uri,flags);
+                setLogDestination(uri.toString());
+            } catch(SecurityException e) { toast("Could not keep access to this folder"); }
+            return;
+        }
         if (request == 2 && exporting != null) {
             File file = exporting;
             boolean windows = windowsExport;
@@ -521,6 +599,7 @@ public final class Dashboard extends Activity {
                         OutputStream out=new FileOutputStream(tmp)){copy(in,out);}
                     if(id!=generation)return;
                     String saved=core.callAttr("install_history",logs.getAbsolutePath(),tmp.getPath()).toString();
+                    syncLogs(false);
                     ui.post(()->{
                         if(id!=generation)return;
                         screen.counters=new JSONObject();
