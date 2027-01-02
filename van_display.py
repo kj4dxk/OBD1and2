@@ -383,6 +383,8 @@ class VanDisplay:
         self.footer.configure(cursor='hand2')
         self.footer.bind('<Button-1>',self.open_log_folder)
         self.view_host=tk.Frame(self.content,bg='#202020');self.view_host.pack(fill='both',expand=True)
+        from obd1and2.replay import ReplayControls
+        self.replay_controls=ReplayControls(root,self.content,self.view_host)
         self.connection_notice=tk.Frame(self.content,bg='#202020',padx=10,pady=6)
         self.connect_button=tk.Button(self.connection_notice,text='Connect',command=self.connect_available,
             bg='#3b3b3b',fg=GREEN,activebackground='#484848',activeforeground=GREEN,
@@ -885,6 +887,7 @@ class VanDisplay:
             elif kind=='frame':
                 if getattr(self,'log_replay_active',False):
                     self.log_replay_active=False
+                    self.replay_controls.close()
                 self.link_connected=True
                 timestamp,snapshot,received=value[:3]
                 if self.recorded_history is not None:
@@ -1016,6 +1019,7 @@ class VanDisplay:
 
     def close(self):
         if self.closing:return
+        self.replay_controls.close()
         self.gauge_history.request_close()
         pulse=getattr(getattr(self,'config_view',None),'save_pulse',None)
         if pulse is not None:pulse.stop()
@@ -1264,20 +1268,19 @@ class VanDisplay:
             self.restore_recorded(RecordedHistory(path,tuple(rows[-60:]),started))
             self.status=f'OPENED  |  {path.name}  |  {len(rows)} frames'
             self.show_focused();self.paint();return
-        self.last_frame=None;self.log_replay_active=True
-        self.log_replay_generation=getattr(self,'log_replay_generation',0)+1
-        generation=self.log_replay_generation
+        self.last_frame=None
         self.show_focused()
+        def frames():
+            for index,row in enumerate(rows):
+                delay=0 if index==0 else max(50,min(5000,int((row.time_seconds-rows[index-1].time_seconds)*1000)))
+                yield delay,index
         def step(index):
-            if self.closing or not self.log_replay_active or generation!=self.log_replay_generation:return
             from g2500_aldl.history import RecordedHistory
             self.restore_recorded(RecordedHistory(path,tuple(rows[max(0,index-59):index+1]),started))
             self.status=f'REPLAY  |  {path.name}  |  {index+1}/{len(rows)} frames'
             self.paint()
-            if index+1==len(rows):self.log_replay_active=False;return
-            delay=max(50,min(5000,int((rows[index+1].time_seconds-rows[index].time_seconds)*1000)))
-            self.root.after(delay,lambda:step(index+1))
-        step(0)
+        self.log_replay_active=True
+        self.replay_controls.start(frames,step)
 
     def open_latest_log(self):
         import os

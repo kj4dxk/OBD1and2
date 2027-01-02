@@ -39,6 +39,11 @@ public final class Dashboard extends Activity {
     private boolean windowsExport, aldlBundleExport;
     private boolean ready, replaying, obd;
     private volatile boolean active;
+    private final Object replayLock=new Object();
+    volatile boolean replayAvailable;
+    volatile String replayState="stopped";
+    private Uri replayUri;
+    private File replayFile;
     private AppUpdates updates;
     boolean busyRecording(){return active || pending!=null || replaying;}
     void updateApp(){updates.check();}
@@ -112,6 +117,9 @@ public final class Dashboard extends Activity {
 
     private void disconnect(String reason) {
         generation++;
+        synchronized(replayLock){
+            replayAvailable=false;replayState="stopped";replayLock.notifyAll();
+        }
         selectedDevice = null;
         ui.removeCallbacks(checkCable);
         pending = null;
@@ -122,6 +130,42 @@ public final class Dashboard extends Activity {
             screen.source = "OFFLINE";
         screen.invalidate();
         screen.status = reason;
+    }
+
+    void playReplay(){
+        if(!replayAvailable)return;
+        if(replayState.equals("stopped")){replay(replayUri,replayFile);return;}
+        synchronized(replayLock){
+            replayState="playing";replayLock.notifyAll();
+        }
+        screen.status="Replay playing";screen.invalidate();
+    }
+    void pauseReplay(){
+        synchronized(replayLock){
+            if(!replayAvailable || !replayState.equals("playing"))return;
+            replayState="paused";replayLock.notifyAll();
+        }
+        screen.status="Replay paused";screen.invalidate();
+    }
+    void stopReplay(){
+        if(!replayAvailable)return;
+        disconnect("Replay stopped");
+        synchronized(replayLock){replayAvailable=true;replayState="stopped";}
+        screen.invalidate();
+    }
+    private boolean awaitReplay(int id,int delay) throws InterruptedException {
+        synchronized(replayLock){
+            long remaining=Math.max(0,delay);
+            while(id==generation){
+                if(replayState.equals("paused")){replayLock.wait();continue;}
+                if(!replayState.equals("playing"))return false;
+                if(remaining<=0)return true;
+                long start=SystemClock.elapsedRealtime();
+                replayLock.wait(remaining);
+                remaining-=SystemClock.elapsedRealtime()-start;
+            }
+            return false;
+        }
     }
 
     @Override protected void onDestroy() {
@@ -620,6 +664,9 @@ public final class Dashboard extends Activity {
     private void replay(Uri uri, File local) {
             disconnect("Opening log");
             replaying = true;
+            synchronized(replayLock){
+                replayUri=uri;replayFile=local;replayAvailable=true;replayState="playing";
+            }
             screen.showGauges();
             screen.counters = new JSONObject();
             int id = generation;
@@ -637,17 +684,25 @@ public final class Dashboard extends Activity {
                             seen = true;
                             JSONObject row = new JSONObject(json);
                             int delay = row.getInt("delay");
-                            for (int t = 0; t < delay && generation == id; t += 100)
-                                SystemClock.sleep(Math.min(100, delay - t));
-                            ui.post(() -> {
-                                if (generation != id) return;
-                                show(json, "REPLAY");
-                                screen.status = "Replay • " + row.optString("elapsed") + " s";
+                            if(!awaitReplay(id,delay))break;
+                            ui.post(new Runnable(){
+                                @Override public void run(){
+                                    if(generation!=id)return;
+                                    if(replayState.equals("paused")){ui.postDelayed(this,80);return;}
+                                    show(json,"REPLAY");
+                                    screen.status="Replay • "+row.optString("elapsed")+" s";
+                                }
                             });
                         }
                     } finally { replay.callAttr("close"); }
+                    if(!awaitReplay(id,0))return;
                     if (!seen) throw new IOException("Empty log");
-                    ui.post(() -> { if (id == generation) disconnect("End of log"); });
+                    ui.post(() -> {
+                        if(id==generation){
+                            replaying=false;replayState="stopped";
+                            screen.status="Replay complete";screen.invalidate();
+                        }
+                    });
                 } catch (Exception e) {
                     ui.post(() -> { if (id == generation) disconnect("Cannot read this WinALDL log"); });
                 } finally { tmp.delete(); }

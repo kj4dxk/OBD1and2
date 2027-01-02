@@ -10,8 +10,8 @@ android {
         applicationId 'com.kj4dxk.aldl'
         minSdk 29
         targetSdk 34
-        versionCode 18
-        versionName '0.5.10'
+        versionCode 19
+        versionName '0.5.11'
         ndk {
             abiFilters 'armeabi-v7a', 'arm64-v8a'
             if (project.hasProperty('emulatorTest')) abiFilters 'x86_64'

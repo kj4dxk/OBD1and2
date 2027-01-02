@@ -71,6 +71,8 @@ class OBD2Display:
         self.header=ttk.Label(self.content,text=self.status,wraplength=700,font=('Segoe UI',11));self.header.pack(fill='x',padx=10,pady=8)
         self.header.bind('<Configure>',lambda e:self.header.configure(wraplength=max(100,e.width)))
         self.host=ttk.Frame(self.content);self.host.pack(fill='both',expand=True)
+        from .replay import ReplayControls
+        self.replay_controls=ReplayControls(root,self.content,self.host)
         self.footer=ttk.Label(self.content,text='',wraplength=700,font=('Segoe UI',10));self.footer.pack(fill='x',padx=8,pady=6)
         self.footer.bind('<Button-1>',lambda e:self.open_log_folder())
         self.pages={};self.build_config();self.build_table();self.build_gauges();self.build_log();self.build_advisor()
@@ -255,33 +257,43 @@ class OBD2Display:
             pids=[r for r in records if r.get('type')=='pid']
             if not pids:raise ValueError('No decoded OBD-II readings in this recording')
             if replay:
-                self.replay_records=records;self.replay_index=0;self.replay_last=None
-                self.replay_name=path.name;self.replay_total=len(pids)
-                self.latest.clear();self.history.clear();self.received.clear();self.faults.clear()
-                self.status=f'Replaying · {path.name}';self.replay_tick();return
+                if self.worker and self.worker.is_alive():
+                    messagebox.showinfo('Replay','Stop the live connection before replaying a log.',parent=self.root)
+                    return
+                self.saved_path=path;self.log_path.set(str(path));self.show('Focused')
+                def frames():
+                    from datetime import datetime
+                    first_group[0]=True
+                    last=None;group=[];group_time=None
+                    for record in records:
+                        if record.get('type') not in ('pid','dtc','error','adapter'):continue
+                        try:
+                            stamp=record.get('time')
+                            current=datetime.fromisoformat(stamp.replace('Z','+00:00')).timestamp() if stamp else None
+                        except (ValueError,AttributeError):current=None
+                        if group and current!=group_time:
+                            yield (0 if last is None or group_time is None else max(50,min(1000,int((group_time-last)*1000)))),group
+                            if group_time is not None:last=group_time
+                            group=[]
+                        group_time=current;group.append(record)
+                    if group:
+                        yield (0 if last is None or group_time is None else max(50,min(1000,int((group_time-last)*1000)))),group
+                def display(group):
+                    if first_group[0]:
+                        self.latest.clear();self.history.clear();self.received.clear();self.faults.clear()
+                        first_group[0]=False
+                    for record in group:self.accept(record,live=False)
+                    self.status=f'Replaying · {path.name}';self.render()
+                first_group=[True]
+                self.replay_controls.start(frames,display)
+                return
             else:
+                self.replay_controls.close()
                 for record in pids:self.accept(record,live=False)
                 self.status=f'Opened · {path.name} · {len(pids)} readings'
             self.saved_path=path;self.log_path.set(str(path));self.show('Focused');self.render()
         except (OSError,ValueError,UnicodeError) as exc:
             messagebox.showerror('Open recording',str(exc),parent=self.root)
-
-    def replay_tick(self):
-        records=self.replay_records
-        while self.replay_index<len(records):
-            record=records[self.replay_index];self.replay_index+=1
-            if record.get('type') in ('pid','dtc','error','adapter'):
-                self.accept(record,live=False)
-            stamp=record.get('time')
-            try:
-                from datetime import datetime
-                current=datetime.fromisoformat(stamp.replace('Z','+00:00')).timestamp() if stamp else None
-            except (ValueError,AttributeError):current=None
-            if current is not None and self.replay_last is not None:
-                delay=max(50,min(1000,int((current-self.replay_last)*1000)))
-                self.replay_last=current;self.render();self.root.after(delay,self.replay_tick);return
-            if current is not None:self.replay_last=current
-        self.status=f'Replay complete · {self.replay_name} · {self.replay_total} readings';self.render()
 
     def show(self,name):
         for frame in set(self.pages.values()):frame.pack_forget()
@@ -349,6 +361,7 @@ class OBD2Display:
         restart()
 
     def start(self):
+        self.replay_controls.close()
         self.stop=threading.Event();self.last_live=None;self.received.clear()
         from .log_destination import destination
         self.session=OBD2Session(self.settings,self.stop,self.events,log_directory=destination(self.settings))
@@ -458,6 +471,7 @@ class OBD2Display:
 
     def close(self,mode=None):
         if self.closing:return
+        self.replay_controls.close()
         self.closing=True;self.stop.set();self.adapter_stop.set();self.maps.request_close();self.mqtt.close()
         for timer in (self.timer,self.port_timer):
             if timer is not None:self.root.after_cancel(timer)
