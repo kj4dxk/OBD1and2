@@ -44,7 +44,7 @@ public final class Dashboard extends Activity {
         try{startActivity(new Intent(Intent.ACTION_VIEW,Uri.parse("https://github.com/kj4dxk/OBD1and2/graphs/contributors")));}
         catch(RuntimeException e){toast("Could not open the GitHub contributors page");}
     }
-    private int baud = 4800;
+    private int analysisGeneration;
 
     @Override public void onCreate(Bundle state) {
         super.onCreate(state);
@@ -151,16 +151,11 @@ public final class Dashboard extends Activity {
                 }
             }
         }
-        choices.add("Sample • 1992 G2500  /  A179");
-        choices.add("Sample • 1991 C1500  /  A058");
-        choices.add("Replay WinALDL log");
-        choices.add("Export a recorded log");
-        choices.add("Sampling rate • " + baud + " baud");
-        choices.add("1991 C1500 / Road reports and bookmarks");
-        choices.add("Sample / OBD-II with DTCs");
+        choices.add("Open a saved log");
+        choices.add("Log library");
         if (active || pending != null || replaying) choices.add(replaying ? "Stop replay" : "Disconnect USB");
         new AlertDialog.Builder(this).setTitle(ports.isEmpty() ? "No USB serial adapter detected" :
-            "Choose USB port / ALDL rate • " + baud + " baud")
+            "Choose USB port · ALDL rate Auto")
             .setItems(choices.toArray(new String[0]), (dialog, i) -> {
                 if (i < ports.size()) {
                     UsbSerialPort selected = ports.get(i);
@@ -171,27 +166,8 @@ public final class Dashboard extends Activity {
                     return;
                 }
                 switch (i - ports.size()) {
-                    case 0: case 1:
-                        disconnect("Simulated readings • logging off");
-                        show(core.callAttr("sample", i == ports.size() ? 23 : 20).toString(), "SAMPLE");
-                        screen.page = 0;screen.invalidate();
-                        break;
-                    case 2:
-                        startActivityForResult(new Intent(Intent.ACTION_OPEN_DOCUMENT)
-                                .addCategory(Intent.CATEGORY_OPENABLE).setType("*/*"), 1);
-                        break;
-                    case 3: exportLog(); break;
-                    case 4:
-                        disconnect("Select the cable to connect");
-                        baud = baud == 4800 ? 2400 : 4800;
-                        choose();
-                        break;
-                    case 5: roadMenu(); break;
-                    case 6:
-                        disconnect("Simulated OBD-II / logging off");
-                        show(Python.getInstance().getModule("obd_mobile").callAttr("sample").toString(),"SAMPLE");
-                        screen.page=3;
-                        break;
+                    case 0: openExternal(); break;
+                    case 1: logsMenu(); break;
                     default: disconnect("Disconnected");
                 }
             }).show();
@@ -239,9 +215,9 @@ public final class Dashboard extends Activity {
     private void connect(UsbSerialPort port) {
         int id = ++generation;
         final boolean useObd=obd;
-        int rate = useObd?115200:baud;
+        int rate = useObd?115200:4800;
         active = true;
-        screen.status = useObd?"Looking for an OBDLink response":"Waiting for ALDL • " + rate + " baud";
+        screen.status = useObd?"Looking for an OBDLink response":"Waiting for ALDL · Auto baud";
         screen.counters = new JSONObject();
         // Keep the previous readings and their source label until a valid live frame arrives.
         worker.execute(() -> {
@@ -270,14 +246,26 @@ public final class Dashboard extends Activity {
                 port.setDTR(true);
                 port.setRTS(true);
                 PyObject session = core.callAttr("Session", logs.getAbsolutePath());
+                int aldlRate=4800;
+                long rateStarted=SystemClock.elapsedRealtime();
+                boolean rateLocked=false;
                 byte[] buf = new byte[4096];
                 while (generation == id) {
                     int n = port.read(buf, 250);
                     if (id != generation) break;
+                    long now=SystemClock.elapsedRealtime();
+                    if(!rateLocked && now-rateStarted>=8000){
+                        aldlRate=aldlRate==4800?2400:4800;
+                        port.setParameters(aldlRate,8,UsbSerialPort.STOPBITS_1,UsbSerialPort.PARITY_NONE);
+                        session=core.callAttr("Session",logs.getAbsolutePath());
+                        rateStarted=now;
+                    }
                     if (n <= 0) continue;
                     long stamp = SystemClock.elapsedRealtime();
                     String result = session.callAttr("feed", (Object)Arrays.copyOf(buf, n),
                             stamp / 1000.0).toString();
+                    if(result.contains("\"rpm\""))rateLocked=true;
+                    final int detectedRate=aldlRate;
                     ui.post(() -> {
                         if (id != generation) return;
                         try {
@@ -285,7 +273,7 @@ public final class Dashboard extends Activity {
                             if (screen.counters.has("rpm")) {
                                 show(result, "LIVE");
                                 screen.last = stamp;
-                                screen.status = "USB • " + rate + " baud";
+                                screen.status = "USB · Auto detected " + detectedRate + " baud";
                             }
                         } catch (JSONException e) { disconnect("Decode error"); }
                     });
@@ -313,53 +301,66 @@ public final class Dashboard extends Activity {
                 .setPositiveButton("Close", null).show();
     }
 
-    void logsMenu() {
-        if (!ready) return;
-        String[] available=logs.list((dir,n)->n.endsWith("_LOG.txt") || n.endsWith("_OBD2.jsonl") || n.endsWith("_LOG.jsonl"));
-        if(available==null)available=new String[0];
-        Arrays.sort(available,Collections.reverseOrder());
-        String[] actions={"Replay recorded log","Open external log","Export log or bookmarks","1991 road reports","Use WinALDL log at startup"};
-        final String[] files=available;
-        new AlertDialog.Builder(this).setTitle("Log library • "+files.length+" recordings").setItems(actions, (d, i) -> {
-            if(i==1)startActivityForResult(new Intent(Intent.ACTION_OPEN_DOCUMENT)
-                    .addCategory(Intent.CATEGORY_OPENABLE).setType("*/*"),1);
-            else if(i==2)exportLog();
-            else if(i==3)roadMenu();
-            else if(i==4)startActivityForResult(new Intent(Intent.ACTION_OPEN_DOCUMENT)
-                    .addCategory(Intent.CATEGORY_OPENABLE).setType("*/*"),3);
-            else {
-                if(files==null||files.length==0){toast("No live logs yet");return;}
-                String[] labels=new String[files.length];
-                for(int k=0;k<files.length;k++)labels[k]=files[k]+(files[k].endsWith(".txt")?"  •  ALDL":"  •  OBD-II");
-                new AlertDialog.Builder(this).setTitle("Replay • "+files.length+" recordings").setItems(labels,
-                    (dialog,k)->replay(null,new File(logs,files[k]))).show();
-            }
-        }).show();
+    private void refreshLibrary(){
+        String selected=screen.logSelection>=0 && screen.logSelection<screen.logNames.length
+                ?screen.logNames[screen.logSelection]:"";
+        File[] files=logs.listFiles(f->f.isFile() && (f.getName().endsWith("_LOG.txt")
+                || f.getName().equals("startup-history.txt") || f.getName().endsWith("_OBD2.jsonl")
+                || f.getName().endsWith("_LOG.jsonl")));
+        if(files==null)files=new File[0];
+        Arrays.sort(files,Comparator.comparingLong(File::lastModified).reversed());
+        screen.logNames=new String[files.length];screen.logSelection=files.length==0?-1:0;
+        for(int i=0;i<files.length;i++){
+            screen.logNames[i]=files[i].getName();
+            if(selected.equals(screen.logNames[i]))screen.logSelection=i;
+        }
     }
 
-    void advisor() {
-        if (!ready) return;
-        File[] files = logs.listFiles(f -> f.getName().endsWith("_LOG.txt")
-                || f.getName().equals("startup-history.txt") || f.getName().endsWith("_OBD2.jsonl")
-                || f.getName().endsWith("_LOG.jsonl"));
-        if (files == null || files.length == 0) {
-            new AlertDialog.Builder(this).setTitle("Offline Advisor")
-                    .setMessage("Record ALDL data or import a WinALDL file with Logs → Use WinALDL log at startup. Samples are never recorded.")
-                    .setPositiveButton("Logs", (d,i) -> logsMenu()).setNegativeButton("Close",null).show();
-            return;
-        }
-        Arrays.sort(files, Comparator.comparingLong(File::lastModified).reversed());
-        String[] options = new String[files.length];
-        for (int i=0; i<files.length; i++)
-            options[i] = (i==0 ? "Analyze latest • " : "Analyze • ") + files[i].getName();
-        new AlertDialog.Builder(this).setTitle("Offline Advisor • "+files.length+" logs")
-                .setItems(options, (dialog,i) -> {
-                    analyze(files[i]);
+    void logsMenu(){
+        if(!ready)return;
+        refreshLibrary();screen.page=7;screen.resetPaging();screen.invalidate();
+    }
+    private File selectedLog(){
+        int i=screen.logSelection;
+        return i>=0 && i<screen.logNames.length?new File(logs,screen.logNames[i]):null;
+    }
+    void openExternal(){
+        startActivityForResult(new Intent(Intent.ACTION_OPEN_DOCUMENT)
+                .addCategory(Intent.CATEGORY_OPENABLE).setType("*/*"),1);
+    }
+    void replaySelected(){File f=selectedLog();if(f!=null)replay(null,f);else toast("Select a recording first");}
+    void exportSelected(){File f=selectedLog();if(f!=null)exportFile(f);else toast("Select a recording first");}
+    void logOptions(){
+        new AlertDialog.Builder(this).setTitle("Log options").setItems(
+                new String[]{"Road reports and bookmarks","Use WinALDL log at startup","Refresh list"},(d,i)->{
+                    if(i==0)roadMenu();
+                    else if(i==1)startActivityForResult(new Intent(Intent.ACTION_OPEN_DOCUMENT)
+                            .addCategory(Intent.CATEGORY_OPENABLE).setType("*/*"),3);
+                    else logsMenu();
                 }).show();
     }
+    void advisor(){
+        if(!ready)return;
+        refreshLibrary();
+        if(screen.logNames.length>0)screen.logSelection=0;
+        File f=selectedLog();
+        if(f==null){screen.page=8;screen.advisorName="";screen.advisorPrompt="";
+            screen.advisorReport="No recordings yet. Record a log or choose one from Logs.";
+            screen.advisorPage=0;screen.invalidate();return;}
+        analyze(f);
+    }
+    void advisorSelected(){File f=selectedLog();if(f!=null)analyze(f);else advisor();}
+    void copyAdvisor(){
+        if(screen.advisorPrompt.isEmpty()){toast("Analyze a log first");return;}
+        getSystemService(ClipboardManager.class).setPrimaryClip(ClipData.newPlainText("Log analysis",screen.advisorPrompt));
+        toast("Prompt copied");
+    }
+    void googleAdvisor(){if(!screen.advisorPrompt.isEmpty())google(screen.advisorPrompt);else toast("Analyze a log first");}
 
     private void analyze(File file) {
-        toast("Analyzing on this device…");
+        int id=++analysisGeneration;
+        screen.page=8;screen.advisorName=file.getName();screen.advisorPrompt="";
+        screen.advisorReport="Analyzing on this device…";screen.advisorPage=0;screen.invalidate();
         new Thread(() -> {
             try {
                 String method=file.getName().endsWith(".jsonl")?"advisor":"advisor";
@@ -368,18 +369,12 @@ public final class Dashboard extends Activity {
                         : core.callAttr(method,file.getPath())).toString());
                 String report = result.getString("report"), prompt = result.getString("prompt");
                 ui.post(() -> {
-                    if (isDestroyed() || isFinishing()) return;
-                    new AlertDialog.Builder(this).setTitle("Offline Advisor • " + file.getName())
-                            .setMessage(report + "\n\nGoogle AI Mode opens with the prompt. Attach the selected log in the AI page if it is not already available. The prompt may appear in browser history.\n\n" + prompt)
-                            .setPositiveButton("Send me to Google", (d,i) -> google(prompt))
-                            .setNeutralButton("Copy prompt", (d,i) -> {
-                                getSystemService(ClipboardManager.class).setPrimaryClip(
-                                        ClipData.newPlainText("ALDL summary",prompt));
-                                toast("Prompt copied");
-                            }).setNegativeButton("Close",null).show();
+                    if (isDestroyed() || isFinishing() || id!=analysisGeneration) return;
+                    screen.advisorReport=report+"\n\nGoogle AI Mode opens with the prompt. Attach the selected log in the AI page if needed.";
+                    screen.advisorPrompt=prompt;screen.invalidate();
                 });
             } catch (Exception e) {
-                toast("Could not analyze this recording. Choose a complete ALDL or OBD-II log.");
+                ui.post(()->{if(id==analysisGeneration){screen.advisorReport="Could not analyze this recording. Choose a complete ALDL or OBD-II log.";screen.invalidate();}});
             }
         },"Offline ALDL Advisor").start();
     }
@@ -452,17 +447,22 @@ public final class Dashboard extends Activity {
         }
         Arrays.sort(names, Collections.reverseOrder());
         new AlertDialog.Builder(this).setTitle("Export log").setItems(names, (d, i) -> {
-            exporting = new File(logs, names[i]);
-            if (names[i].endsWith("_OBD2.jsonl")) {
+            exportFile(new File(logs,names[i]));
+        }).show();
+    }
+
+    private void exportFile(File file){
+            exporting=file;
+            String name=file.getName();
+            if (name.endsWith("_OBD2.jsonl")) {
                 new AlertDialog.Builder(this).setTitle("OBD-II export format")
                         .setItems(new String[]{"Windows OBD1and2", "Original Android snapshots"},
                                 (dialog, format) -> saveAs(format == 0)).show();
-            } else if(names[i].endsWith("_LOG.txt")) {
+            } else if(name.endsWith(".txt")) {
                 new AlertDialog.Builder(this).setTitle("ALDL export format")
                         .setItems(new String[]{"Portable ALDL with metadata", "WinALDL text"},
                                 (dialog,format)->saveAs(false,format==0)).show();
             } else saveAs(false);
-        }).show();
     }
 
     private void saveAs(boolean windows) {
@@ -541,6 +541,7 @@ public final class Dashboard extends Activity {
     private void replay(Uri uri, File local) {
             disconnect("Opening log");
             replaying = true;
+            screen.showGauges();
             screen.counters = new JSONObject();
             int id = generation;
             worker.execute(() -> {

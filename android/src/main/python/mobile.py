@@ -206,7 +206,10 @@ class Replay:
             self.bundle_temp=tempfile.TemporaryDirectory()
             path=unpack_bundle(path,self.bundle_temp.name)
         self.diagnostics = Diagnostics()
-        self.obd = str(path).endswith('.jsonl')
+        # Document providers may give the cached copy a .txt name.
+        with Path(path).open('rb') as probe:
+            prefix=probe.read(256).lstrip(b'\xef\xbb\xbf \r\n\t')
+        self.obd = str(path).endswith('.jsonl') or prefix.startswith(b'{')
         self.rows = Path(path).open(encoding='utf8') if self.obd else rows(path)
         self.last = None
         self.event_pids = {}

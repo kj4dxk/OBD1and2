@@ -2,7 +2,9 @@
 
 ## Unreleased
 
-- No changes recorded yet.
+- Replace Android log and advisor dialogs with dashboard pages, including actions for the selected recording.
+- Simplify Source and automatically detect the ALDL baud rate on the selected cable.
+- Move the DTC button into the Gauges header, enlarge sensor cards, and show ALDL trims as percentages with their raw values.
 
 ## Android 0.5.8
 
