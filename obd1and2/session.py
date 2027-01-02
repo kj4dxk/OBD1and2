@@ -24,7 +24,7 @@ def load_config(path=None):
 
 def save_config(settings,path=None):
     path=Path(path or config_path());path.parent.mkdir(parents=True,exist_ok=True)
-    content='[application]\n'+''.join(f'{key} = {json.dumps(value)}\n' for key,value in settings.items())
+    content='[application]\n'+''.join(f'{key} = {json.dumps(value,ensure_ascii=False)}\n' for key,value in settings.items())
     import tempfile,tomllib
     tomllib.loads(content)
     fd,temporary=tempfile.mkstemp(prefix='.obd-settings-',dir=path.parent)
@@ -67,14 +67,34 @@ class CaptureLog:
 
 def newest_recording(directory=None):
     """Restore the newest capture containing values; skip empty startup logs."""
-    for path in sorted(Path(directory or application_directory()).glob('OBD2_*_LOG.jsonl'),reverse=True):
+    root=Path(directory or application_directory())
+    paths=list(root.glob('OBD2_*_LOG.jsonl'))+list(root.glob('*_OBD2.jsonl'))
+    for path in sorted(paths,key=lambda p:p.stat().st_mtime_ns,reverse=True):
         latest={}
         try:
             with path.open(encoding='utf-8') as stream:
                 for line in stream:
                     try:record=json.loads(line)
                     except (ValueError,UnicodeError):continue
-                    if (isinstance(record,dict) and record.get('type')=='pid' and
+                    if isinstance(record,dict) and record.get('type')=='snapshot':
+                        frame=record.get('frame',{})
+                        for row in frame.get('pids',[]):
+                            try:
+                                ecu,code,name,value,unit,raw_hex=row;pid=int(code,16)
+                                numeric=decode_pid(pid,bytes.fromhex(raw_hex))
+                                spec=PIDS.get(pid)
+                                latest[(ecu,pid)]=dict(type='pid',ecu=ecu,pid=pid,
+                                    acronym=spec.acronym if spec else f'PID {pid:02X}',name=name,unit=unit,value=numeric,raw_hex=raw_hex)
+                            except (ValueError,TypeError):continue
+                    elif isinstance(record,dict) and record.get('stream')=='OBD-II':
+                        for row in record.get('pids',[]):
+                            try:
+                                ecu,code,name,value,unit,raw_hex=row;pid=int(code,16)
+                                numeric=decode_pid(pid,bytes.fromhex(raw_hex))
+                                spec=PIDS.get(pid)
+                                latest[(ecu,pid)]=dict(type='pid',ecu=ecu,pid=pid,acronym=spec.acronym if spec else f'PID {pid:02X}',name=name,unit=unit,value=numeric,raw_hex=raw_hex)
+                            except (ValueError,TypeError):continue
+                    elif (isinstance(record,dict) and record.get('type')=='pid' and
                         isinstance(record.get('ecu'),str) and type(record.get('pid')) is int and
                         all(k in record for k in ('value','name','acronym'))):
                         latest[(record['ecu'],record['pid'])]=record

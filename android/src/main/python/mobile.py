@@ -107,6 +107,10 @@ def sample(length):
 
 
 def log_config(path):
+    metadata=Path(path).with_suffix('.meta.toml')
+    if metadata.is_file():
+        import tomllib
+        with metadata.open('rb') as stream:return DecoderConfig(**tomllib.load(stream)['decoder'])
     with Path(path).open(encoding="utf-8-sig", newline="") as f:
         size = sum(c.startswith("RAW:") for c in next(csv.reader(f, delimiter="\t"), []))
     return config(size)
@@ -146,6 +150,11 @@ def idle_outliers(samples):
 
 def advisor(path):
     """Analyze a private ALDL log. Only decoded, allowlisted fields enter the query."""
+    import zipfile, tempfile
+    if zipfile.is_zipfile(path):
+        from g2500_aldl.log_bundle import unpack_bundle
+        with tempfile.TemporaryDirectory() as folder:
+            return advisor(str(unpack_bundle(path, folder)))
     from collections import deque
     from types import SimpleNamespace
     from g2500_aldl.c1500_advisor import analyze_log_locally
@@ -195,21 +204,66 @@ def advisor(path):
 class Replay:
     """Stream one row at a time, with bounded waits on old recording gaps."""
     def __init__(self, path):
+        import zipfile, tempfile
+        self.bundle_temp=None
+        if zipfile.is_zipfile(path):
+            from g2500_aldl.log_bundle import unpack_bundle
+            self.bundle_temp=tempfile.TemporaryDirectory()
+            path=unpack_bundle(path,self.bundle_temp.name)
         self.diagnostics = Diagnostics()
-        self.obd = str(path).endswith('_OBD2.jsonl')
+        # Document providers may give the cached copy a .txt name.
+        with Path(path).open('rb') as probe:
+            prefix=probe.read(256).lstrip(b'\xef\xbb\xbf \r\n\t')
+        self.obd = str(path).endswith('.jsonl') or prefix.startswith(b'{')
         self.rows = Path(path).open(encoding='utf8') if self.obd else rows(path)
         self.last = None
+        self.event_pids = {}
+        self.event_dtcs = []
+        self.event_ecus = []
+        self.event_start = None
 
     def advance(self):
-        row = next(self.rows, None)
-        if row is None:
-            return ""
-        if self.obd:
-            data = json.loads(row)
-            seconds = data["elapsed"]
-            data["delay"] = 0 if self.last is None else int(1000*min(5,max(.05,seconds-self.last)))
-            self.last = seconds
-            return json.dumps(data)
+        while True:
+            row = next(self.rows, None)
+            if row is None:return ""
+            if self.obd:
+                try:data=json.loads(row)
+                except (ValueError,UnicodeError):continue
+                if not isinstance(data,dict):continue
+                if 'stream' not in data:  # Desktop OBD1and2 event JSONL
+                    kind = data.get('type')
+                    if kind == 'snapshot' and isinstance(data.get('frame'), dict):
+                        frame = data['frame'];seconds = frame.get('elapsed',0)
+                        frame['delay'] = 0 if self.last is None else int(1000*min(5,max(.05,seconds-self.last)))
+                        self.last = seconds
+                        return json.dumps(frame)
+                    if kind == 'pid':
+                        self.event_pids[(data.get('ecu','ECU'), data.get('pid',0))] = data
+                    elif kind == 'dtc':
+                        self.event_dtcs = [[code, data.get('category',''), data.get('ecu','ECU'), True, 1]
+                                           for code in data.get('codes', [])]
+                    elif kind == 'support':
+                        ecu = data.get('ecu')
+                        if ecu and ecu not in self.event_ecus:self.event_ecus.append(ecu)
+                    else:continue
+                    try: seconds = datetime.fromisoformat(data.get('time','').replace('Z','+00:00')).timestamp()
+                    except (ValueError, AttributeError): seconds = 0 if self.last is None else self.last + .1
+                    if self.event_start is None:self.event_start=seconds
+                    frame = dict(utc=data.get('time',''), stream='OBD-II', elapsed=seconds,
+                        pids=[[r.get('ecu','ECU'),f"{r.get('pid',0):02X}",r.get('name',''),str(r.get('value','')),r.get('unit',''),r.get('raw_hex','')]
+                              for r in self.event_pids.values()], dtcs=self.event_dtcs,
+                        codes=[c[0]+' '+c[1] for c in self.event_dtcs], unread=[], flags=[],
+                        ecus=[[e,0,''] for e in self.event_ecus], raw='Desktop OBD-II recording',
+                        log=Path(self.rows.name).name)
+                    frame['delay'] = 0 if self.last is None else int(1000*min(5,max(.05,seconds-self.last)))
+                    frame['elapsed'] = max(0,seconds-self.event_start)
+                    self.last = seconds
+                    return json.dumps(frame)
+                seconds = data.get("elapsed",0)
+                data["delay"] = 0 if self.last is None else int(1000*min(5,max(.05,seconds-self.last)))
+                self.last = seconds
+                return json.dumps(data)
+            else:break
         seconds = row.time_seconds
         wait = 0 if self.last is None else min(5, max(.05, seconds - self.last))
         self.last = seconds
@@ -218,6 +272,12 @@ class Replay:
 
     def close(self):
         self.rows.close()
+        if self.bundle_temp:self.bundle_temp.cleanup()
+
+
+def export_aldl(source,destination):
+    from g2500_aldl.log_bundle import export_bundle
+    export_bundle(source,destination)
 
 
 def restore(path):

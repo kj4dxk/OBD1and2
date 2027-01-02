@@ -40,7 +40,7 @@ class AdvisorPage(tk.Frame):
         self.timer = None
         tk.Label(self, text='1227747 · Log Advisor', bg='#202020', fg='white',
                  font=('Segoe UI', -pixels(self, 24), 'bold'), anchor='w').pack(fill='x')
-        note = tk.Label(self, text='Local analysis stays on this PC. Ask Gemini sends the generated summary to Google. '
+        note = tk.Label(self, text='Local analysis stays on this PC. Google AI Mode opens with a prompt; attach the selected log on the AI page if needed. '
             'Comparison ranges originate from the 1991 C1500; confirm the installed calibration.',
             bg='#202020', fg='#bbbbbb', justify='left', anchor='w', wraplength=600)
         note.pack(fill='x', pady=(8, 12))
@@ -51,7 +51,7 @@ class AdvisorPage(tk.Frame):
         self.refresh_status()
         bar = tk.Frame(self, bg='#202020');bar.pack(fill='x')
         self.buttons = []
-        for label, action in [('Analyze Latest Log', 'local'), ('Ask Gemini', 'gemini'), ('Copy AI Prompt', 'copy')]:
+        for label, action in [('Analyze Latest Log', 'local'), ('Send me to Google', 'google'), ('Copy AI Prompt', 'copy')]:
             button = tk.Button(bar, text=label, command=lambda a=action: self.start(a),
                 bg='#3b3b3b', fg='white', activebackground='#484848', activeforeground='white',
                 relief='flat', font=('Segoe UI', 11), padx=12, pady=pixels(self, 14))
@@ -76,7 +76,7 @@ class AdvisorPage(tk.Frame):
         scroll = tk.Scrollbar(area, command=self.output.yview, width=pixels(self, 48));scroll.pack(side='right', fill='y')
         self.output.configure(yscrollcommand=scroll.set);self.output.pack(side='left', fill='both', expand=True)
         touch_text(self.output)
-        self.set_text('Choose Analyze Latest Log. No network request is made until Ask Gemini is pressed.')
+        self.set_text('Choose Analyze Latest Log for offline results, Copy AI Prompt, or Send me to Google.')
         self.timer = self.after(100, self.poll)
 
     def set_text(self, text):
@@ -165,6 +165,11 @@ class AdvisorPage(tk.Frame):
             if action == 'copy':
                 self.clipboard_clear();self.clipboard_append(text)
                 text = 'Prompt copied.\n\n' + text
+            elif action == 'google':
+                from urllib.parse import quote
+                import webbrowser
+                webbrowser.open('https://www.google.com/search?udm=50&q='+quote(text))
+                text = 'Google AI Mode opened. Attach the selected local log on the AI page if it was not carried over.\n\n'+text
             self.set_text(text);self.busy = False
             for button in self.buttons:button.configure(state='normal')
         self.timer = self.after(100, self.poll)

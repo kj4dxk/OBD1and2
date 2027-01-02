@@ -10,8 +10,8 @@ android {
         applicationId 'com.kj4dxk.aldl'
         minSdk 29
         targetSdk 34
-        versionCode 9
-        versionName '0.5.1'
+        versionCode 19
+        versionName '0.5.11'
         ndk {
             abiFilters 'armeabi-v7a', 'arm64-v8a'
             if (project.hasProperty('emulatorTest')) abiFilters 'x86_64'
@@ -31,13 +31,13 @@ chaquopy {
 def core = tasks.register('shareDecoder', Sync) {
     from('../g2500_aldl') {
         include 'decoder.py', 'transport.py', '_tables.py', 'a058.py', 'a179.py',
-                'fuel_trim.py', 'c1500_advisor.py', 'road_test.py', 'c1500_tuning.py', 'c1500.py', 'logging_io.py', 'logs.py', '_legacy_conversions.py'
+                'fuel_trim.py', 'c1500_advisor.py', 'road_test.py', 'c1500_tuning.py', 'c1500.py', 'logging_io.py', 'logs.py', 'log_bundle.py', '_legacy_conversions.py'
         filter { line -> line.startsWith('VEHICLE_VIN =') ? 'VEHICLE_VIN = None' : line }
     }
     filteringCharset = 'UTF-8'
     into 'build/mobileCore'
-    eachFile { f -> f.path = (f.name in ['pids.py','protocol.py'] ? 'obd1and2/' : 'g2500_aldl/') + f.name }
-    from('../obd1and2') { include 'protocol.py', 'pids.py' }
+    eachFile { f -> f.path = (f.name in ['pids.py','protocol.py','log_reader.py','advisor.py'] ? 'obd1and2/' : 'g2500_aldl/') + f.name }
+    from('../obd1and2') { include 'protocol.py', 'pids.py', 'log_reader.py', 'advisor.py' }
 }
 tasks.configureEach { if (name.toLowerCase().contains('python') || name == 'preBuild') dependsOn core }
 

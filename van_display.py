@@ -3,6 +3,7 @@ Run: python van_display.py (or pythonw van_display.py). Close window to stop.
 """
 from collections import deque
 from datetime import datetime, timedelta
+from pathlib import Path
 import queue
 import threading
 import time
@@ -339,7 +340,7 @@ class VanDisplay:
         self.settings = settings or AppConfig.load()
         from g2500_aldl.gauge_history import GaugeHistory
         from g2500_aldl.c1500_logging import log_directory as family_log_directory
-        extras=(family_log_directory(self.settings,log_directory),) if self.features_enabled else ()
+        extras=(family_log_directory(self.settings,log_directory),) if self.features_enabled and log_directory is None else ()
         self.gauge_history=GaugeHistory(log_directory or application_directory(),self.settings.decoder,extra_directories=extras)
         from g2500_aldl.maps import ObservedMaps
         self.maps=ObservedMaps(log_directory or application_directory(),self.settings.decoder.data_standard)
@@ -368,9 +369,8 @@ class VanDisplay:
         self.nav_rows={}
         self.nav_icons={'Dashboard':'\ue80f','Focused':'\ue71d','Gauges':'\ue9d9','Maps':'\ue80a','Log':'\ue8a5','Database':'\ue8f1','Config':'\ue713','Specification':'\ue8a5','Clear Faults':'\ue7ba','AI Advisor':'\ue99a'}
         for name,command in [('Config',self.configure_vehicle),('Dashboard',self.show_dashboard),('Focused',self.show_focused),('Gauges',self.show_gauges),('Maps',self.show_maps),
-                             ('Log',self.show_log),*([('Database',self.show_database)] if self.database is not None else []),('Specification',self.open_specification),('Clear Faults',self.clear_faults)]:
+                             ('Log',self.show_log),('AI Advisor',self.show_advisor),*([('Database',self.show_database)] if self.database is not None else []),('Specification',self.open_specification),('Clear Faults',self.clear_faults)]:
             self.add_navigation(name,command)
-        if self.features_enabled:self.add_navigation('AI Advisor',self.show_advisor,before=self.nav_rows['Log'])
         self.sidebar_version=tk.Label(self.sidebar,text=__version__+'\n'+self.settings.connection_label,bg='#202020',fg='#999999',
                  font=('Segoe UI',-11),anchor='w',justify='left')
         self.sidebar_version.pack(side='bottom',fill='x',padx=18,pady=18)
@@ -383,6 +383,8 @@ class VanDisplay:
         self.footer.configure(cursor='hand2')
         self.footer.bind('<Button-1>',self.open_log_folder)
         self.view_host=tk.Frame(self.content,bg='#202020');self.view_host.pack(fill='both',expand=True)
+        from obd1and2.replay import ReplayControls
+        self.replay_controls=ReplayControls(root,self.content,self.view_host)
         self.connection_notice=tk.Frame(self.content,bg='#202020',padx=10,pady=6)
         self.connect_button=tk.Button(self.connection_notice,text='Connect',command=self.connect_available,
             bg='#3b3b3b',fg=GREEN,activebackground='#484848',activeforeground=GREEN,
@@ -419,7 +421,7 @@ class VanDisplay:
         self.previous_log_errors=[]
         from g2500_aldl.c1500_logging import make_logger
         self.reset_disturbance()
-        self.logger=make_logger(self.settings,directory=log_directory)
+        self.logger=make_logger(self.settings,directory=log_directory,flat=log_directory is not None)
         self.start_mqtt()
         def restore_history(directory,decoder,messages):
             try:
@@ -465,7 +467,7 @@ class VanDisplay:
             self.gauge_history.request_close()
             from g2500_aldl.gauge_history import GaugeHistory
             from g2500_aldl.c1500_logging import log_directory as family_log_directory
-            extras=(family_log_directory(self.settings,self.log_directory),) if self.features_enabled else ()
+            extras=(family_log_directory(self.settings,self.log_directory),) if self.features_enabled and self.log_directory is None else ()
             self.gauge_history=GaugeHistory(self.log_directory or application_directory(),self.settings.decoder,extra_directories=extras)
             self.root.title(self.settings.title+' - '+self.settings.connection_label+' - '+__version__)
             self.history.clear();self.recorded_history=None
@@ -474,7 +476,7 @@ class VanDisplay:
             self.latest_snapshot=None
             from g2500_aldl.c1500_logging import make_logger
             self.reset_disturbance()
-            self.logger=make_logger(self.settings,directory=self.log_directory,started=change['received'])
+            self.logger=make_logger(self.settings,directory=self.log_directory,started=change['received'],flat=self.log_directory is not None)
             self.refresh_feature_scope()
             self.start_mqtt()
             change.update(logger=self.logger,mqtt=self.mqtt)
@@ -507,11 +509,8 @@ class VanDisplay:
         # The auto-profile transition must add/remove the whole feature surface.
         if 'AI Advisor' in self.pages:self.pages.pop('AI Advisor').destroy()
         if self.active_page=='AI Advisor':self.show_focused()
-        if self.features_enabled and 'AI Advisor' not in self.nav_buttons:
-            self.add_navigation('AI Advisor',self.show_advisor,before=self.nav_rows['Log'])
-        elif not self.features_enabled and 'AI Advisor' in self.nav_buttons:
-            self.nav_rows.pop('AI Advisor').destroy()
-            self.nav_buttons.pop('AI Advisor');self.nav_indicators.pop('AI Advisor')
+        if 'AI Advisor' not in self.nav_buttons:
+            self.add_navigation('AI Advisor',self.show_advisor,before=self.nav_rows.get('Database',self.nav_rows['Specification']))
         self.update_sidebar()
 
     def reset_disturbance(self):
@@ -534,10 +533,13 @@ class VanDisplay:
         return s.tps_voltage,(active,count)
 
     def show_advisor(self):
-        if not self.features_enabled:return
         if 'AI Advisor' not in self.pages:
-            from g2500_aldl.c1500_advisor_view import AdvisorPage
-            self.pages['AI Advisor']=AdvisorPage(self.view_host,self.settings,self.logger)
+            if self.features_enabled:
+                from g2500_aldl.c1500_advisor_view import AdvisorPage
+                self.pages['AI Advisor']=AdvisorPage(self.view_host,self.settings,self.logger)
+            else:
+                from g2500_aldl.log_advisor_view import LogAdvisorPage
+                self.pages['AI Advisor']=LogAdvisorPage(self.view_host,self.settings,self.logger)
         self.show_page('AI Advisor')
         self.pages['AI Advisor'].start('local')
 
@@ -883,6 +885,9 @@ class VanDisplay:
                     self.connection_notice_text.configure(text=self.connection_offer.label+' · Could not verify adapter; retry Connect or choose an adapter in Config.')
                     self.connect_button.configure(state='normal')
             elif kind=='frame':
+                if getattr(self,'log_replay_active',False):
+                    self.log_replay_active=False
+                    self.replay_controls.close()
                 self.link_connected=True
                 timestamp,snapshot,received=value[:3]
                 if self.recorded_history is not None:
@@ -1014,6 +1019,7 @@ class VanDisplay:
 
     def close(self):
         if self.closing:return
+        self.replay_controls.close()
         self.gauge_history.request_close()
         pulse=getattr(getattr(self,'config_view',None),'save_pulse',None)
         if pulse is not None:pulse.stop()
@@ -1133,14 +1139,24 @@ class VanDisplay:
             self.log_path_entry.bind('<ButtonRelease-1>',lambda event:self.log_path_entry.selection_range(0,'end'))
             self.log_info=tk.Label(frame,text='',bg='#202020',fg='#cccccc',font=('Segoe UI',12),anchor='w',justify='left',wraplength=750)
             self.log_info.pack(fill='x',pady=16)
+            self.aldl_count=tk.Label(frame,text='',bg='#202020',fg='white',anchor='w',font=('Segoe UI',12,'bold'))
+            self.aldl_count.pack(fill='x')
+            self.aldl_list=tk.Listbox(frame,bg='#181c1a',fg='white',selectbackground='#315b52',
+                                     font=('Segoe UI',12),height=6,exportselection=False)
+            self.aldl_list.pack(fill='both',expand=True,pady=6)
+            self.aldl_log_paths=[]
             self.log_buttons=[]
-            for label,action in [('Open most recent log',self.open_latest_log),('Open Explorer location',self.open_latest_log_folder),('Copy file path',self.copy_latest_log_path)]:
+            for label,action in [('Replay selected',self.replay_selected_log),('Open external log…',self.choose_replay_log),
+                                 ('Export selected…',self.export_selected_log),('AI Advisor · selected',self.analyze_selected_log),('Open most recent log',self.open_latest_log),
+                                 ('Open Explorer location',self.open_latest_log_folder),('Copy file path',self.copy_latest_log_path)]:
                 area=tk.Frame(frame,bg='#202020',height=self.touch_target)
                 area.pack(fill='x',pady=6);area.pack_propagate(False)
                 button=tk.Button(area,text=label,command=action,bg='#3b3b3b',fg='#ffffff',
                     activebackground='#484848',activeforeground='#ffffff',relief='flat',anchor='w',
                     padx=18,font=('Segoe UI',12),takefocus=True)
-                button.pack(fill='both',expand=True);self.log_buttons.append(button)
+                button.pack(fill='both',expand=True)
+                if label=='Open external log…':self.log_external_button=button
+                else:self.log_buttons.append(button)
             self.pages['Log']=frame
         self.refresh_log_page();self.show_page('Log')
 
@@ -1165,7 +1181,106 @@ class VanDisplay:
             self.log_path_entry.configure(state='normal');self.log_path_entry.delete(0,'end')
             self.log_path_entry.insert(0,value);self.log_path_entry.configure(state='readonly')
         self.log_info.configure(text=status)
-        for button in self.log_buttons:button.configure(state='normal' if self.log_path else 'disabled')
+        for button in self.log_buttons:button.configure(state='normal' if self.log_path or button is getattr(self,'log_external_button',None) else 'disabled')
+        if hasattr(self,'aldl_list'):
+            from obd1and2.log_destination import recordings
+            paths=recordings(self.log_directory or self.logger.directory)
+            if paths!=self.aldl_log_paths:
+                selected=self.selected_aldl_log()
+                self.aldl_list.delete(0,'end');self.aldl_log_paths=paths
+                for path in paths:self.aldl_list.insert('end',path.name)
+                if selected in paths:self.aldl_list.selection_set(paths.index(selected))
+            self.aldl_count.configure(text=f'{len(paths)} ALDL recordings available')
+
+    def selected_aldl_log(self):
+        if not hasattr(self,'aldl_list'):return None
+        selected=self.aldl_list.curselection()
+        return self.aldl_log_paths[selected[0]] if selected else None
+
+    def choose_replay_log(self):
+        from tkinter import filedialog
+        name=filedialog.askopenfilename(parent=self.root,title='Choose ALDL log',initialdir=self.logger.directory,
+                                        filetypes=[('ALDL recordings','*.aldl *.txt'),('All files','*.*')])
+        if name:self.replay_aldl_log(Path(name))
+
+    def replay_selected_log(self):
+        path=self.selected_aldl_log()
+        if path:
+            if path.suffix.lower()=='.jsonl' and hasattr(self.root,'open_recording'):
+                self.root.open_recording(path)
+            else:self.replay_aldl_log(path)
+
+    def analyze_selected_log(self):
+        path=self.selected_aldl_log()
+        if not path:return
+        if path.suffix.lower()=='.jsonl' and hasattr(self.root,'open_recording'):
+            self.root.open_recording(path,advisor=True);return
+        self.analyze_path(path)
+
+    def analyze_path(self,path):
+        from g2500_aldl.log_advisor_view import LogAdvisorPage
+        name='Selected AI Advisor'
+        if name in self.pages:self.pages[name].destroy()
+        page=LogAdvisorPage(self.view_host,self.settings,self.logger)
+        self.pages[name]=page
+        self.show_page(name);page.load(path)
+
+    def export_selected_log(self):
+        from tkinter import filedialog
+        import shutil
+        path=self.selected_aldl_log()
+        if not path:return
+        obd=path.suffix.lower()=='.jsonl'
+        target=filedialog.asksaveasfilename(parent=self.root,title='Export recording',
+            initialfile=path.name if obd else path.stem+'.aldl',
+            defaultextension='.jsonl' if obd else '.aldl',
+            filetypes=[('OBD-II recording','*.jsonl')] if obd else [('Portable ALDL','*.aldl'),('WinALDL text','*.txt')])
+        if target:
+            try:
+                from obd1and2.log_destination import export_recording
+                export_recording(path,target)
+            except (OSError,ValueError) as exc:messagebox.showerror('Export log',str(exc),parent=self.root)
+
+    def replay_aldl_log(self,path,replay=True):
+        if self.link_connected:
+            messagebox.showinfo('Replay log','Disconnect the live adapter before replaying a log.',parent=self.root);return
+        try:
+            from g2500_aldl.configuration import read_toml
+            from g2500_aldl.decoder import DecoderConfig
+            from g2500_aldl.logs import read_winaldl_log
+            import zipfile, tempfile
+            from g2500_aldl.log_bundle import unpack_bundle
+            with tempfile.TemporaryDirectory() as temporary:
+                source=unpack_bundle(path,temporary) if zipfile.is_zipfile(path) else path
+                sidecar=source.with_suffix('.meta.toml')
+                config=DecoderConfig(**read_toml(sidecar)['decoder']) if sidecar.exists() else self.settings.decoder
+                if config.profile!=self.settings.decoder.profile:
+                    raise ValueError('Select the matching decoder profile in Config before replaying this log.')
+                rows=list(read_winaldl_log(source,config))
+            if not rows:raise ValueError('No complete frames in this log.')
+        except (OSError,ValueError,KeyError,TypeError) as exc:
+            messagebox.showerror('Replay log',str(exc),parent=self.root);return
+        from datetime import datetime
+        try:started=datetime.strptime(path.name,'%Y%m%d_%H%M%S_LOG.txt')
+        except ValueError:started=datetime.fromtimestamp(path.stat().st_mtime)
+        if not replay:
+            from g2500_aldl.history import RecordedHistory
+            self.restore_recorded(RecordedHistory(path,tuple(rows[-60:]),started))
+            self.status=f'OPENED  |  {path.name}  |  {len(rows)} frames'
+            self.show_focused();self.paint();return
+        self.last_frame=None
+        self.show_focused()
+        def frames():
+            for index,row in enumerate(rows):
+                delay=0 if index==0 else max(50,min(5000,int((row.time_seconds-rows[index-1].time_seconds)*1000)))
+                yield delay,index
+        def step(index):
+            from g2500_aldl.history import RecordedHistory
+            self.restore_recorded(RecordedHistory(path,tuple(rows[max(0,index-59):index+1]),started))
+            self.status=f'REPLAY  |  {path.name}  |  {index+1}/{len(rows)} frames'
+            self.paint()
+        self.log_replay_active=True
+        self.replay_controls.start(frames,step)
 
     def open_latest_log(self):
         import os

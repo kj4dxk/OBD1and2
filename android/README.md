@@ -26,7 +26,7 @@ On A058, Sensors shows the warm-idle references, TPS voltage and percentage corr
 
 ## 1991 road tests
 
-Open Source and choose 1991 C1500 to mark live events, review recorded A058 logs, set a known-good baseline or compare two runs. Export the log and matching .marks.jsonl separately. [How to read the reports](../docs/C1500-Integration.md#road-tests-for-published-a058).
+Open **Logs → More options → Road reports and bookmarks** to mark live events, review recorded A058 logs, set a known-good baseline or compare two runs. Portable ALDL exports include matching bookmarks. [How to read the reports](../docs/C1500-Integration.md#road-tests-for-published-a058).
 
 ## Startup without a cable
 
@@ -40,19 +40,19 @@ The left tabs fit a 1024 × 600 landscape display. Gauges opens first. Tap the D
 
 ![DTC history from a synthetic A058 replay](dtc-history.png)
 
-- **ALDL** — Select Source, the USB OTG port and the ALDL sampling cable. Receive-only, 4800 baud by default, 8N1 with DTR and RTS asserted. Choose 2400 in Source if required. Three matching frames and PROM IDs select A058 or A179. A match identifies the stream format. After five seconds without a new frame, STALE means the log is paused. Unplugging the selected USB device stops acquisition and displays OFFLINE after live data. The last readings stay visible. Use Source to reconnect.
+- **ALDL** — Select Source, the USB OTG port and the ALDL sampling cable. Receive-only, 8N1 with DTR and RTS asserted. Auto tries 4800 and 2400 baud on the selected cable until three matching frames and PROM IDs identify A058 or A179. A match identifies the stream format. After five seconds without a new frame, STALE means the log is paused. Unplugging the selected USB device stops acquisition and displays OFFLINE after live data. The last readings stay visible. Use Source to reconnect.
 - **DTCs** — Reported means the bit is set in the displayed frame. Earlier means the code was seen previously in this recording. The last column counts frames with that bit set. Tap a row for the first observed frame, RPM, speed, coolant and voltage. This is app history, not an ECM freeze frame. No clear commands are sent.
 - **Focused, Flags and Raw data** — Compare the latest four frames, inspect status bits and see each byte in decimal, hexadecimal and binary.
 - **Maps** — Select sample counts, BLM, INT or O2. Running frames are grouped by RPM and MAP for the current recording and PROM. A new session resets the map.
 - **OBD-II** — Explicitly select an OBDLink USB adapter at 115200 baud. The Windows parser handles supported Mode 01 PIDs, readiness and stored, pending and permanent codes by ECU. Missing service replies are identified. No automatic adapter probing. Sampling cables must use the ALDL option.
-- **Logs** — Replay private recordings or import WinALDL files with 20 or 23 RAW columns. Imported text uses published conversions without sidecars. Replay compresses pauses longer than five seconds. Export logs and bookmarks separately before uninstalling. OBD-II recordings are JSON lines. Keep the app open during acquisition and reselect the cable after unplugging.
-- **Source** — Choose a synthetic sample for either truck or OBD-II without a cable. Sample, replay and restored readings never enter live logs.
+- **Logs** — Select a recording to replay, export or open in AI Advisor. Open an external file from the same screen. More options contains road reports and startup history. Replay compresses pauses longer than five seconds. Portable ALDL exports include decoder settings and bookmarks. OBD-II recordings are JSON lines. Keep the app open during acquisition and reselect the cable after unplugging.
+- **Source** — Choose the USB cable and protocol, or open a saved log. Replay and restored readings never enter live logs.
 
 ## Advisor and log transfer
 
-Choose **Advisor → Analyze latest** or a specific ALDL file. To analyze an external capture, use **Logs → Use WinALDL log at startup** first. The 1991 A058 report uses the Windows offline analyzer. The 1992 A179 report summarizes the recording separately. Both profiles check for unusual warm-idle readings with a five-nearest-neighbor model using RPM, MAP, IAC and battery voltage from the last 24–256 qualifying frames. The model compares observations within one recording. It cannot establish a healthy baseline or diagnose a failed component.
+Choose **AI Advisor** for the latest recording, or select a recording in **Logs** and tap **AI Advisor**. The A058 report uses the Windows offline analyzer. The A179 report summarizes the recording separately. Both ALDL profiles check for unusual warm-idle readings with a five-nearest-neighbor model using RPM, MAP, IAC and battery voltage from the last 24–256 qualifying frames. The model compares observations within one recording. It cannot establish a healthy baseline or diagnose a failed component.
 
-The report is local. **Ask Google** sends the displayed summary as a browser search and requests AI Mode where available. The query can be saved in search or browser history. **Copy prompt** works without opening a browser. Neither option includes the log file, filename, VIN or PROM ID.
+The report is local. **Send me to Google** opens AI Mode with the prompt where available. Attach the selected log in the AI page if needed. The query can be saved in search or browser history. **Copy prompt** works without opening a browser.
 
 For Windows, use **Logs → Export log or bookmarks**. Keep the original WinALDL filename and select the matching A058 or A179 profile when needed. For OBD-II, select **Windows OBD1and2** to convert Android snapshots into desktop PID and fault records, or save the original Android JSONL for replay. The conversion preserves sampled values, not full adapter exchanges. Cached PIDs can repeat. Older recordings use estimated local timestamps from the filename and elapsed time.
 

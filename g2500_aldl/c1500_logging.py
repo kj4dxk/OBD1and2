@@ -23,9 +23,10 @@ def log_directory(settings, directory=None):
     return base / '1227747' / 'logs' if supports_vehicle(settings.decoder) else base
 
 
-def make_logger(settings, directory=None, started=None):
+def make_logger(settings, directory=None, started=None, flat=False):
     if supports_vehicle(settings.decoder):
-        return C1500Logger(log_directory(settings, directory), decoder_config=settings.decoder, started=started)
+        target = Path(directory) if flat and directory is not None else log_directory(settings, directory)
+        return C1500Logger(target, decoder_config=settings.decoder, started=started)
     return WinALDLLogger(directory=directory, decoder_config=settings.decoder, started=started)
 
 

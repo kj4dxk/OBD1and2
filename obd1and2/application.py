@@ -25,6 +25,8 @@ class ALDLDisplay(VanDisplay):
             from g2500_aldl.selection import build_chooser
             frame=ttk.Frame(self.view_host)
             system_selector(frame,'obd1',self.configure_system).pack(fill='x')
+            from .log_destination import destination_control
+            destination_control(frame,lambda:self.configure_system('obd1',True)).pack(fill='x',padx=8,pady=4)
             self.aldl_chooser=build_chooser(frame,on_save=self.apply_vehicle)
             self.aldl_chooser.pack(fill='both',expand=True)
             frame.save_pulse=self.aldl_chooser.save_pulse
@@ -41,6 +43,7 @@ class ALDLDisplay(VanDisplay):
 class Application:
     def __init__(self,root,mode=None,offline=False):
         root.install_update=self.install_update
+        root.open_recording=self.open_recording
         self.root=root;self.offline=offline;self.ui=None;self.transitioning=False
         settings=load_config()
         selected=mode or settings.get('mode','obd1')
@@ -53,19 +56,36 @@ class Application:
         from g2500_aldl.storage import application_directory
         from .archive import ArchiveService
         base=application_directory()
+        from .log_destination import destination
+        log_root=destination()
         database=ArchiveService(base/'OBD1and2-database'/'diagnostics.sqlite3',
-                                log_roots=(base/'OBD1and2-ALDL',base,
+                                log_roots=(log_root,base/'OBD1and2-ALDL',base,
                                            base/'OBD1and2-ALDL'/'1227747'/'logs'))
         if mode=='obd1':
             from g2500_aldl.selection import selection_required
             from g2500_aldl.storage import application_directory
             self.ui=ALDLDisplay(self.root,self.configure,offline=self.offline,
                 setup_only=not connect or selection_required(),
-                log_directory=application_directory()/'OBD1and2-ALDL',database=database)
+                log_directory=log_root,database=database)
         else:
             from .ui import OBD2Display
             self.ui=OBD2Display(self.root,on_mode=self.configure,offline=self.offline,auto_connect=connect,database=database)
         self.transitioning=False
+        pending=getattr(self,'pending_recording',None)
+        if pending is not None:
+            self.pending_recording=None
+            path,replay,advisor=pending
+            if advisor:
+                self.ui.analyze_path(path)
+            elif mode=='obd1':
+                self.ui.replay_aldl_log(path,replay=replay)
+            else:
+                self.ui.load_log(path,replay=replay)
+
+    def open_recording(self,path,replay=True,advisor=False):
+        from .log_destination import protocol
+        self.pending_recording=(path,replay,advisor)
+        self.configure(protocol(path),False)
 
     def install_update(self,path,digest):
         if self.transitioning or self.ui.closing:

@@ -1,5 +1,52 @@
 # Release notes
 
+## Unreleased
+
+- Add Play, Pause and Stop to Android and Windows log replay for ALDL and OBD-II. Pause preserves the playback position and Stop allows playback to restart from the beginning.
+- Add a saved log destination to Windows and Android configuration. Recording, library, replay and export use the selected folder across both diagnostic protocols.
+- Use Android's persistent folder permission and sync a private working copy to the selected folder. Keep existing recordings in their original locations when changing folders.
+- Add selected-recording analysis and cross-protocol library actions on Windows.
+
+## Android 0.5.10
+
+- Build the Android revision with the saved log destination picker.
+
+## Android 0.5.9
+
+- Replace Android log and advisor dialogs with dashboard pages, including actions for the selected recording.
+- Simplify Source and automatically detect the ALDL baud rate on the selected cable.
+- Move the DTC button into the Gauges header, enlarge sensor cards, and show ALDL trims as percentages with their raw values.
+
+## Android 0.5.8
+
+- Add portable ALDL exports with decoder settings and bookmarks, and support opening them on Android and Windows.
+- Add a Windows ALDL recording library with timed replay and export, and make the offline advisor available across ALDL profiles.
+
+## Android 0.5.7
+
+- Read Android snapshot and Windows OBD-II event recordings across platforms, preserve complete Android snapshots during Windows export, and add recording lists with replay and export controls.
+- Add offline OBD-II log advice, prompt copying, and Google AI Mode entry points on Android and Windows.
+
+## Android 0.5.6
+
+- Refine the full-width Gauges page dial spacing and sensor card typography.
+
+## Android 0.5.5
+
+- Collapse the side menu on Gauges, expand the dials and sensor readouts across the display, and keep navigation available from the header.
+
+## Android 0.5.4
+
+- Correct the About page builder credit to @kj4dxk.
+
+## Android 0.5.3
+
+- Add an About page with APK version, Android release availability, builder credit and live GitHub contributor credits.
+
+## Android 0.5.2
+
+- Enlarge the primary Gauges dials and readouts on compact displays.
+
 ## 2026.12.25.2208
 
 - Fresh Windows standalone build of the current source, including white recorded gauge minima/maxima, cyan ECU idle-target markers, the vehicle-scoped RPM warning band, Focused startup and annotated database/store-and-forward.
